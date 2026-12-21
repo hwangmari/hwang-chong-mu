@@ -34,6 +34,7 @@ import AnnualHeader from "./components/AnnualHeader";
 import AnnualSummaryHero from "./components/AnnualSummaryHero";
 import AnnualMonthlyFlow from "./components/AnnualMonthlyFlow";
 import AnnualInsightSidebar from "./components/AnnualInsightSidebar";
+import { sumDeductibleUsage } from "./components/AnnualCardDeductionCard";
 
 function resolveViewMode(value: string | null): ViewMode {
   if (value === "board" || value === "calendar" || value === "ledger") {
@@ -256,7 +257,13 @@ function AccountBookAnnualContent() {
     const grouped = chartEntries.reduce<
       Record<
         string,
-        { amount: number; count: number; payments: Record<PaymentKey, number> }
+        {
+          amount: number;
+          count: number;
+          payments: Record<PaymentKey, number>;
+          credit: number;
+          debit: number;
+        }
       >
     >((acc, entry) => {
       const month = entry.date.slice(5, 7);
@@ -265,10 +272,16 @@ function AccountBookAnnualContent() {
           amount: 0,
           count: 0,
           payments: { cash: 0, card: 0, check_card: 0 },
+          credit: 0,
+          debit: 0,
         };
       }
       acc[month].amount += entry.amount;
       acc[month].count += 1;
+      // 카드 소득공제 대상 사용액 (카드 소득공제 카드와 같은 규칙)
+      const usage = sumDeductibleUsage([entry]);
+      acc[month].credit += usage.credit;
+      acc[month].debit += usage.debit;
       if (!isWelfareEntry(entry)) {
         acc[month].payments[entry.payment] += entry.amount;
       }
@@ -277,11 +290,13 @@ function AccountBookAnnualContent() {
 
     return Array.from({ length: 12 }, (_, index) => {
       const mm = String(index + 1).padStart(2, "0");
-      const target = grouped[mm] || { amount: 0, count: 0 };
+      const target = grouped[mm] || { amount: 0, count: 0, credit: 0, debit: 0 };
       return {
         month: `${index + 1}월`,
         amount: target.amount,
         count: target.count,
+        credit: target.credit,
+        debit: target.debit,
         payments: target.payments || { cash: 0, card: 0, check_card: 0 },
       };
     });
@@ -547,6 +562,7 @@ function AccountBookAnnualContent() {
         {(
           <StInsightGrid>
             <AnnualMonthlyFlow
+              showPaymentMix={kind === "expense"}
               selectedCategory={selectedCategory}
               selectedMonth={selectedMonth}
               monthlyRows={monthlyRows}

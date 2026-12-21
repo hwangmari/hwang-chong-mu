@@ -359,13 +359,60 @@ export const StMonthChartTrack = styled.div`
   justify-content: center;
 `;
 
-export const StMonthChartBar = styled.div<{ $active: boolean; $empty: boolean }>`
+export const StMonthChartBar = styled.div<{
+  $active: boolean;
+  $empty: boolean;
+  $stacked?: boolean;
+}>`
   width: 100%;
   max-width: 20px;
   border-radius: 5px 5px 2px 2px;
   background: ${({ $active, $empty }) =>
     $empty ? "#eceff3" : $active ? "#3182f6" : "#bcd3f8"};
   transition: background 0.15s ease;
+
+  /* 결제 수단별로 나눈 막대: 위→아래 공제 제외 / 신용 / 체크·현금, 고른 달은 테두리로 표시 */
+  ${({ $stacked, $active }) =>
+    $stacked
+      ? `
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: transparent;
+    outline: ${$active ? "2px solid #3182f6" : "none"};
+    outline-offset: 1px;
+  `
+      : ""}
+`;
+
+export const StMonthChartSegment = styled.span`
+  display: block;
+  flex-basis: 0;
+  min-height: 0;
+`;
+
+export const StPaymentMixLegend = styled.ul`
+  margin-top: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  list-style: none;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: ${({ theme }) => theme.semantic.subText};
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 3px;
+  }
 `;
 
 export const StMonthChartLabel = styled.span<{ $active: boolean }>`
@@ -431,6 +478,16 @@ export const StMonthLine = styled.button<{ $active: boolean }>`
     height: 100%;
     border-radius: 999px;
     background: ${({ $active }) => ($active ? "#3182f6" : "#c3ccd6")};
+  }
+
+  /* 결제 비율 글자: 막대 칸 아래 줄, 막대 시작선에 맞춤 */
+  .mix {
+    grid-column: 3 / -1;
+    margin-top: -0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #98a0ab;
+    text-align: left;
   }
 
   @media (max-width: 760px) {
