@@ -284,6 +284,23 @@ export default function AccountBookDashboardPanel({
     : 0;
   const isOverBudget = hasBudget && budgetUsed > monthlyBudget;
   const metricColumns = "0.55fr 1fr 1fr 1fr 1fr 1fr";
+  // 월별 상세 맨 아래 "연간 합계" 줄 — 표에 보이는 달을 모두 더한다
+  const yearTotals = dashboardRows.reduce(
+    (sum, row) => ({
+      income: sum.income + row.income,
+      totalExpense: sum.totalExpense + row.totalExpense,
+      fixedExpense: sum.fixedExpense + row.fixedExpense,
+      consumptionExpense: sum.consumptionExpense + row.consumptionExpense,
+      regularSavings: sum.regularSavings + row.regularSavings,
+    }),
+    {
+      income: 0,
+      totalExpense: 0,
+      fixedExpense: 0,
+      consumptionExpense: 0,
+      regularSavings: 0,
+    },
+  );
   const metricMobileColumns = "0.55fr 1fr 1fr 1fr";
   const annualSavings =
     dashboardRows[dashboardRows.length - 1]?.cumulativeSavings || 0;
@@ -862,6 +879,19 @@ export default function AccountBookDashboardPanel({
               </StMetricRow>
             );
           })}
+          <StMetricTotal
+            $columns={metricColumns}
+            $mobileColumns={metricMobileColumns}
+          >
+            <StCell $align="left">연간 합계</StCell>
+            <StCell $tone="positive">{displayNum(yearTotals.income)}</StCell>
+            <StCell>{displayNum(yearTotals.totalExpense)}</StCell>
+            <StCell $hideOnMobile>{displayNum(yearTotals.fixedExpense)}</StCell>
+            <StCell>{displayNum(yearTotals.consumptionExpense)}</StCell>
+            <StCell $hideOnMobile>
+              {displayNum(yearTotals.regularSavings)}
+            </StCell>
+          </StMetricTotal>
         </StMetricTable>
       </StPanel>
     </StWrap>
@@ -1773,6 +1803,26 @@ const StMetricRow = styled.button<{
 
   &:hover {
     background: #f7f8fa;
+  }
+
+  @media (max-width: 720px) {
+    grid-template-columns: ${({ $mobileColumns, $columns }) =>
+      $mobileColumns || $columns};
+  }
+`;
+
+// 표 맨 아래 합계 줄: 월 줄과 같은 칸 너비, 위에 구분선 하나 + 굵은 글씨 (누를 수 없는 줄)
+const StMetricTotal = styled.div<{
+  $columns: string;
+  $mobileColumns?: string;
+}>`
+  display: grid;
+  grid-template-columns: ${({ $columns }) => $columns};
+  align-items: center;
+  border-top: 1px solid #e2e3e5;
+
+  & > div {
+    font-weight: 900;
   }
 
   @media (max-width: 720px) {
