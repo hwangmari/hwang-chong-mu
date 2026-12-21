@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { startOfMonth } from "date-fns";
 import { useModal } from "@/components/common/ModalProvider";
 import {
@@ -271,7 +271,7 @@ export function useRegisterModal({
     [defaultMember, memberUsers, selectedDate, users, workspace.id],
   );
 
-  const submitNaturalInput = useCallback(async () => {
+  const saveNaturalInput = useCallback(async () => {
     const lines = naturalInput
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -335,6 +335,19 @@ export function useRegisterModal({
     users,
     workspace.id,
   ]);
+
+  // Enter 가 연달아 두 번 들어와도(한글 마지막 글자 확정 직후·키 꾹 누름) 저장은 한 번만.
+  // 저장이 끝나 입력칸이 비워지기 전까지 들어온 요청은 무시한다.
+  const isSubmittingRef = useRef(false);
+  const submitNaturalInput = useCallback(async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    try {
+      await saveNaturalInput();
+    } finally {
+      isSubmittingRef.current = false;
+    }
+  }, [saveNaturalInput]);
 
   return {
     isRegisterModalOpen,

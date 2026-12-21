@@ -146,6 +146,8 @@ function AmountEditor({
           placeholder={placeholder || "0"}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
+            // 한글 조합 중·키 반복 Enter 는 무시 — 한 번 누르면 한 번만 저장
+            if (event.nativeEvent.isComposing || event.repeat) return;
             if (event.key === "Enter") submit();
             if (event.key === "Escape") onCancel();
           }}

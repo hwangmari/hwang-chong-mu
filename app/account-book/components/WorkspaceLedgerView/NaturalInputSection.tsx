@@ -73,8 +73,9 @@ export default function NaturalInputSection({
   }, [mode]);
 
   const handleNaturalKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key !== "Enter") return;
+    // 한글 조합 중(229)이거나 키를 꾹 눌러 반복될 때는 무시 — 한 번 누르면 한 번만 저장
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key !== "Enter" || event.repeat) return;
     event.preventDefault();
     onSubmit();
   };
