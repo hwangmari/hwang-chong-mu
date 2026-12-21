@@ -605,3 +605,120 @@ export const StEmpty = styled.p`
   font-size: 0.84rem;
   color: #90949b;
 `;
+
+// ── 카드 소득공제 카드 (AnnualCardDeductionCard) ──
+export const StDeductionSalary = styled.label`
+  margin-top: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: ${({ theme }) => theme.semantic.subText};
+
+  span {
+    flex-shrink: 0;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid ${({ theme }) => theme.semantic.border};
+    border-radius: 10px;
+    background: ${({ theme }) => theme.colors.white};
+    color: ${({ theme }) => theme.colors.gray800};
+    padding: 0.45rem 0.6rem;
+    font-size: 0.85rem;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    flex-shrink: 0;
+    border: none;
+    background: none;
+    color: ${({ theme }) => theme.semantic.primary};
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 0;
+  }
+`;
+
+export const StDeductionBar = styled.div<{ $done: boolean }>`
+  margin-top: 0.85rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: ${({ theme }) => theme.semantic.bg};
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: ${({ $done, theme }) =>
+      $done ? theme.semantic.success : theme.semantic.primary};
+  }
+`;
+
+export const StDeductionHint = styled.p`
+  margin-top: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: ${({ theme }) => theme.semantic.subText};
+
+  strong {
+    color: ${({ theme }) => theme.colors.gray800};
+    font-weight: 800;
+  }
+`;
+
+export const StDeductionList = styled.dl`
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.4rem;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  dt {
+    color: ${({ theme }) => theme.semantic.subText};
+    font-weight: 700;
+  }
+
+  dt small {
+    margin-left: 0.3rem;
+    font-size: 0.72rem;
+  }
+
+  dd {
+    color: ${({ theme }) => theme.colors.gray800};
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .total {
+    margin-top: 0.2rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid ${({ theme }) => theme.semantic.border};
+  }
+
+  .total dt,
+  .total dd {
+    color: ${({ theme }) => theme.colors.gray800};
+    font-weight: 900;
+    font-size: 0.9rem;
+  }
+`;
+
+export const StDeductionNote = styled.p`
+  margin-top: 0.75rem;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: ${({ theme }) => theme.semantic.subText};
+`;

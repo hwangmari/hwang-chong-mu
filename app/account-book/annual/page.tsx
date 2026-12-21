@@ -344,6 +344,21 @@ function AccountBookAnnualContent() {
       .sort((a, b) => b.total - a.total);
   }, [insightEntries, kind]);
 
+  // 카드 소득공제 추정용 총급여: 그해 수입 중 급여·상여 기록 합계 (화면에서 직접 고칠 수 있음)
+  const salaryEstimate = useMemo(
+    () =>
+      annualEntries
+        .filter(
+          (entry) =>
+            entry.type === "income" &&
+            /급여|월급|상여|보너스|성과급/.test(
+              `${entry.subCategory || ""} ${entry.item || ""}`,
+            ),
+        )
+        .reduce((sum, entry) => sum + entry.amount, 0),
+    [annualEntries],
+  );
+
   const paymentTotals = useMemo(() => {
     return insightEntries.reduce<Record<PaymentKey, number>>(
       (acc, entry) => {
@@ -556,6 +571,12 @@ function AccountBookAnnualContent() {
               insightCategoryGroups={insightCategoryGroups}
               openAccordions={openAccordions}
               maskAmount={maskAmount}
+              deduction={{
+                // 월 필터와 상관없이 그해 전체 지출로 계산한다
+                entries: filteredEntries,
+                salaryEstimate,
+                storageKey: `account-book:salary:${workspaceId}:${selectedYear}`,
+              }}
               onToggleCategory={(category) => {
                 setSelectedCategory((prev) =>
                   prev === category ? null : category,

@@ -19,6 +19,7 @@ import {
   StCatItem,
 } from "../page.styles";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import AnnualCardDeductionCard from "./AnnualCardDeductionCard";
 import type { AnnualKind, PaymentKey } from "../types";
 import type { ResolvedAccountEntry } from "../../types";
 
@@ -58,6 +59,12 @@ type AnnualInsightSidebarProps = {
   openAccordions: Record<string, boolean>;
   maskAmount: (value: number) => string;
   onToggleCategory: (category: string) => void;
+  /** 카드 소득공제 카드용 — 지출 연간 상세에서만 보인다 */
+  deduction?: {
+    entries: ResolvedAccountEntry[];
+    salaryEstimate: number;
+    storageKey: string;
+  };
 };
 
 export default function AnnualInsightSidebar({
@@ -73,6 +80,7 @@ export default function AnnualInsightSidebar({
   openAccordions,
   maskAmount,
   onToggleCategory,
+  deduction,
 }: AnnualInsightSidebarProps) {
   return (
     <StSideColumn>
@@ -159,6 +167,16 @@ export default function AnnualInsightSidebar({
                 })}
               </StPaymentLegend>
             </StCard>
+          ) : null}
+
+          {kind === "expense" && deduction ? (
+            <AnnualCardDeductionCard
+              year={selectedYear}
+              entries={deduction.entries}
+              salaryEstimate={deduction.salaryEstimate}
+              storageKey={deduction.storageKey}
+              maskAmount={maskAmount}
+            />
           ) : null}
 
           <StCard>
