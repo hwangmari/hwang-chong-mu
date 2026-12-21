@@ -18,17 +18,23 @@ import {
 } from "../page.styles";
 
 // 카드 소득공제 기준 색: 신용카드(15%) / 체크카드·현금영수증(30%) / 공제 제외(현금영수증 없는 현금·공과금 등)
+// 분류를 고르면 막대 안에서 그 분류만큼 채우는 색
+const CATEGORY_COLOR = "#3182f6";
+
 const MIX_COLORS = {
   credit: "#5b8def",
   debit: "#2f9e8f",
   other: "#c9ced6",
 };
 
-function mixText(credit: number, debit: number) {
-  const base = credit + debit;
+/** 공제 대상 사용 중 비율: "신용 84% · 체크 10% · 현금영수증 6%" */
+function mixText(row: { credit: number; checkCard: number; cashIn: number }) {
+  const base = row.credit + row.checkCard + row.cashIn;
   if (base <= 0) return "";
-  const creditRatio = Math.round((credit / base) * 100);
-  return `신용 ${creditRatio}% · 체크·현금 ${100 - creditRatio}%`;
+  const pct = (value: number) => Math.round((value / base) * 100);
+  const parts = [`신용 ${pct(row.credit)}%`, `체크 ${pct(row.checkCard)}%`];
+  if (row.cashIn > 0) parts.push(`현금영수증 ${pct(row.cashIn)}%`);
+  return parts.join(" · ");
 }
 
 type MonthlyFlowRow = {
@@ -39,6 +45,12 @@ type MonthlyFlowRow = {
   credit: number;
   /** 카드 소득공제 대상 체크카드·현금영수증 사용액 */
   debit: number;
+  /** 체크카드 / 현금영수증 받은 현금 / 현금영수증 없는 현금(공제 제외) */
+  checkCard: number;
+  cashIn: number;
+  cashOut: number;
+  /** 분류를 골랐을 때 그 달 지출 중 그 분류 금액 (막대 안 채움) */
+  categoryAmount?: number;
 };
 
 type AnnualMonthlyFlowProps = {
@@ -87,7 +99,18 @@ export default function AnnualMonthlyFlow({
           ) : null}
         </StSectionHeaderActions>
       </StSectionHeader>
-      {showPaymentMix ? (
+      {selectedCategory ? (
+        <StPaymentMixLegend aria-label="막대 색 설명">
+          <li>
+            <i style={{ background: CATEGORY_COLOR }} />
+            {selectedCategory}
+          </li>
+          <li>
+            <i style={{ background: MIX_COLORS.other }} />
+            그 달 나머지 지출
+          </li>
+        </StPaymentMixLegend>
+      ) : showPaymentMix ? (
         <StPaymentMixLegend aria-label="막대 색 설명">
           <li>
             <i style={{ background: MIX_COLORS.credit }} />
@@ -121,7 +144,9 @@ export default function AnnualMonthlyFlow({
                   $active={isActive}
                   onClick={() => onToggleMonth(row.month)}
                   title={
-                    showPaymentMix && row.amount > 0
+                    selectedCategory && row.amount > 0
+                      ? `${row.month} ${maskAmount(row.amount)} 중 ${selectedCategory} ${maskAmount(row.categoryAmount || 0)}`
+                      : showPaymentMix && row.amount > 0
                       ? `${row.month} ${maskAmount(row.amount)} · 신용 ${maskAmount(row.credit)} · 체크·현금 ${maskAmount(row.debit)}`
                       : `${row.month} ${maskAmount(row.amount)}`
                   }
@@ -131,9 +156,24 @@ export default function AnnualMonthlyFlow({
                       style={{ height: `${height}px` }}
                       $active={isActive}
                       $empty={row.amount === 0}
-                      $stacked={showPaymentMix && row.amount > 0}
+                      $stacked={Boolean(selectedCategory || showPaymentMix) && row.amount > 0}
                     >
-                      {showPaymentMix && row.amount > 0 ? (
+                      {selectedCategory && row.amount > 0 ? (
+                        <>
+                          <StMonthChartSegment
+                            style={{
+                              flexGrow: Math.max(row.amount - (row.categoryAmount || 0), 0),
+                              background: MIX_COLORS.other,
+                            }}
+                          />
+                          <StMonthChartSegment
+                            style={{
+                              flexGrow: row.categoryAmount || 0,
+                              background: CATEGORY_COLOR,
+                            }}
+                          />
+                        </>
+                      ) : showPaymentMix && row.amount > 0 ? (
                         <>
                           <StMonthChartSegment
                             style={{
@@ -179,12 +219,32 @@ export default function AnnualMonthlyFlow({
                     <div
                       className="fill"
                       style={{ width: `${Math.max(ratio, row.amount > 0 ? 8 : 0)}%` }}
-                    />
+                    >
+                      {selectedCategory && row.amount > 0 ? (
+                        <div
+                          className="part"
+                          style={{
+                            width: `${((row.categoryAmount || 0) / row.amount) * 100}%`,
+                          }}
+                        />
+                      ) : null}
+                    </div>
                   </div>
                   <em>{maskAmount(row.amount)}</em>
-                  {showPaymentMix && mixText(row.credit, row.debit) ? (
+                  {selectedCategory ? (
+                    row.categoryAmount ? (
+                      <small className="mix">
+                        {selectedCategory} {maskAmount(row.categoryAmount)} ·{" "}
+                        {Math.round((row.categoryAmount / row.amount) * 100)}%
+                      </small>
+                    ) : null
+                  ) : showPaymentMix && (mixText(row) || row.cashOut > 0) ? (
                     <small className="mix">
-                      {mixText(row.credit, row.debit)}
+                      {mixText(row)}
+                      {mixText(row) && row.cashOut > 0 ? " · " : ""}
+                      {row.cashOut > 0
+                        ? `영수증 없는 현금 ${maskAmount(row.cashOut)} (공제 제외)`
+                        : ""}
                     </small>
                   ) : null}
                 </StMonthLine>

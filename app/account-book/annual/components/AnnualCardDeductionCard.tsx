@@ -29,17 +29,26 @@ function deductionLimit(salary: number) {
   return salary <= 70_000_000 ? 3_000_000 : 2_500_000;
 }
 
-/** 공제 대상 사용액: 신용카드 / 체크카드+현금영수증. 현금영수증 없는 현금·실적 제외(공과금·상품권)는 뺀다 */
+/**
+ * 공제 대상 사용액: 신용카드 / 체크카드+현금영수증.
+ * 빠지는 돈도 따로 센다 — 현금영수증 없는 현금(cashOut) / 실적 제외 표시한 공과금·상품권 등(otherOut).
+ */
 export function sumDeductibleUsage(entries: ResolvedAccountEntry[]) {
   let credit = 0;
-  let debit = 0;
+  let checkCard = 0;
+  let cashIn = 0;
+  let cashOut = 0;
+  let otherOut = 0;
   for (const entry of entries) {
-    if (entry.type !== "expense" || entry.benefitExcluded) continue;
-    if (entry.payment === "card") credit += entry.amount;
-    else if (entry.payment === "check_card") debit += entry.amount;
-    else if (entry.payment === "cash" && entry.cashReceipt) debit += entry.amount;
+    if (entry.type !== "expense") continue;
+    if (entry.benefitExcluded) otherOut += entry.amount;
+    else if (entry.payment === "card") credit += entry.amount;
+    else if (entry.payment === "check_card") checkCard += entry.amount;
+    else if (entry.cashReceipt) cashIn += entry.amount;
+    else cashOut += entry.amount;
   }
-  return { credit, debit };
+  // debit = 30% 공제분(체크카드 + 현금영수증 받은 현금)
+  return { credit, checkCard, cashIn, debit: checkCard + cashIn, cashOut, otherOut };
 }
 
 export function estimateCardDeduction(
@@ -103,7 +112,8 @@ export default function AnnualCardDeductionCard({
   }, [storageKey]);
 
   const salary = customSalary ?? salaryEstimate;
-  const { credit, debit } = sumDeductibleUsage(entries);
+  const { credit, checkCard, cashIn, debit, cashOut, otherOut } =
+    sumDeductibleUsage(entries);
   const { minUse, used, over, deduction, limit } = estimateCardDeduction(
     salary,
     credit,
@@ -184,9 +194,27 @@ export default function AnnualCardDeductionCard({
               <dd>{maskAmount(credit)}</dd>
             </div>
             <div>
-              <dt>· 체크카드·현금영수증 (30%)</dt>
-              <dd>{maskAmount(debit)}</dd>
+              <dt>· 체크카드 (30%)</dt>
+              <dd>{maskAmount(checkCard)}</dd>
             </div>
+            <div>
+              <dt>· 현금 · 현금영수증 받음 (30%)</dt>
+              <dd>{maskAmount(cashIn)}</dd>
+            </div>
+            <div className="out">
+              <dt>공제 제외 (가계부엔 포함)</dt>
+              <dd>{maskAmount(cashOut + otherOut)}</dd>
+            </div>
+            <div className="out">
+              <dt>· 현금 (현금영수증 없음)</dt>
+              <dd>{maskAmount(cashOut)}</dd>
+            </div>
+            {otherOut > 0 ? (
+              <div className="out">
+                <dt>· 공과금·상품권 등 (실적 제외)</dt>
+                <dd>{maskAmount(otherOut)}</dd>
+              </div>
+            ) : null}
             <div className="total">
               <dt>예상 소득공제</dt>
               <dd>{maskAmount(deduction)}</dd>
@@ -197,8 +225,8 @@ export default function AnnualCardDeductionCard({
             {over > 0
               ? "문턱을 넘은 뒤에는 체크카드·현금영수증이 신용카드보다 2배(30%) 공제돼요. "
               : "문턱을 넘기 전까지는 혜택 많은 신용카드가 유리해요. "}
-            한도 {maskAmount(limit)}. 현금영수증 없는 현금·공과금·상품권(실적
-            제외)은 뺐고, 전통시장·대중교통 추가 공제는 넣지 않았어요.
+            한도 {maskAmount(limit)}. 전통시장·대중교통 추가 공제는 넣지
+            않았어요. 현금을 쓸 땐 현금영수증을 받으면 30% 공제에 들어가요.
           </StDeductionNote>
         </>
       )}

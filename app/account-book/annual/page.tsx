@@ -20,7 +20,11 @@ import {
   getWorkspaceById,
   resolveWorkspaceEntries,
 } from "../storage";
-import type { AccountBookStore, ViewMode } from "../types";
+import type {
+  AccountBookStore,
+  ResolvedAccountEntry,
+  ViewMode,
+} from "../types";
 import type { AnnualKind, PaymentKey } from "./types";
 import {
   StPage,
@@ -46,6 +50,76 @@ function resolveViewMode(value: string | null): ViewMode {
 function buildBackUrl(workspaceId?: string, viewMode: ViewMode = "calendar") {
   if (!workspaceId) return "/account-book";
   return `/account-book?workspaceId=${workspaceId}&view=${viewMode}`;
+}
+
+// 월별 합계 12줄(금액·건수·결제 수단·카드 소득공제 대상)
+function buildMonthlyRows(entries: ResolvedAccountEntry[]) {
+  const grouped = entries.reduce<
+    Record<
+      string,
+      {
+        amount: number;
+        count: number;
+        payments: Record<PaymentKey, number>;
+        credit: number;
+        debit: number;
+        checkCard: number;
+        cashIn: number;
+        cashOut: number;
+      }
+    >
+  >((acc, entry) => {
+    const month = entry.date.slice(5, 7);
+    if (!acc[month]) {
+      acc[month] = {
+        amount: 0,
+        count: 0,
+        payments: { cash: 0, card: 0, check_card: 0 },
+        credit: 0,
+        debit: 0,
+        checkCard: 0,
+        cashIn: 0,
+        cashOut: 0,
+      };
+    }
+    acc[month].amount += entry.amount;
+    acc[month].count += 1;
+    // 카드 소득공제 대상 사용액 (카드 소득공제 카드와 같은 규칙)
+    const usage = sumDeductibleUsage([entry]);
+    acc[month].credit += usage.credit;
+    acc[month].debit += usage.debit;
+    acc[month].checkCard += usage.checkCard;
+    acc[month].cashIn += usage.cashIn;
+    acc[month].cashOut += usage.cashOut;
+    if (!isWelfareEntry(entry)) {
+      acc[month].payments[entry.payment] += entry.amount;
+    }
+    return acc;
+  }, {});
+
+  return Array.from({ length: 12 }, (_, index) => {
+    const mm = String(index + 1).padStart(2, "0");
+    const target = grouped[mm] || {
+      amount: 0,
+      count: 0,
+      credit: 0,
+      debit: 0,
+      checkCard: 0,
+      cashIn: 0,
+      cashOut: 0,
+    };
+    return {
+      month: `${index + 1}월`,
+      amount: target.amount,
+      count: target.count,
+      credit: target.credit,
+      debit: target.debit,
+      checkCard: target.checkCard,
+      cashIn: target.cashIn,
+      cashOut: target.cashOut,
+      payments: target.payments || { cash: 0, card: 0, check_card: 0 },
+    };
+  });
 }
 
 function AccountBookAnnualContent() {
@@ -253,54 +327,21 @@ function AccountBookAnnualContent() {
     [chartEntries],
   );
 
-  const monthlyRows = useMemo(() => {
-    const grouped = chartEntries.reduce<
-      Record<
-        string,
-        {
-          amount: number;
-          count: number;
-          payments: Record<PaymentKey, number>;
-          credit: number;
-          debit: number;
-        }
-      >
-    >((acc, entry) => {
-      const month = entry.date.slice(5, 7);
-      if (!acc[month]) {
-        acc[month] = {
-          amount: 0,
-          count: 0,
-          payments: { cash: 0, card: 0, check_card: 0 },
-          credit: 0,
-          debit: 0,
-        };
-      }
-      acc[month].amount += entry.amount;
-      acc[month].count += 1;
-      // 카드 소득공제 대상 사용액 (카드 소득공제 카드와 같은 규칙)
-      const usage = sumDeductibleUsage([entry]);
-      acc[month].credit += usage.credit;
-      acc[month].debit += usage.debit;
-      if (!isWelfareEntry(entry)) {
-        acc[month].payments[entry.payment] += entry.amount;
-      }
-      return acc;
-    }, {});
-
-    return Array.from({ length: 12 }, (_, index) => {
-      const mm = String(index + 1).padStart(2, "0");
-      const target = grouped[mm] || { amount: 0, count: 0, credit: 0, debit: 0 };
-      return {
-        month: `${index + 1}월`,
-        amount: target.amount,
-        count: target.count,
-        credit: target.credit,
-        debit: target.debit,
-        payments: target.payments || { cash: 0, card: 0, check_card: 0 },
-      };
-    });
-  }, [chartEntries]);
+  // 요약(지출 합계·가장 큰 달 등)은 고른 분류만 본다
+  const monthlyRows = useMemo(
+    () => buildMonthlyRows(chartEntries),
+    [chartEntries],
+  );
+  // 월별 흐름 그래프는 분류를 골라도 그 달 전체 지출을 유지하고,
+  // 고른 분류 금액만큼을 막대 안에 채워 보여 준다
+  const flowRows = useMemo(() => {
+    const rows = buildMonthlyRows(filteredEntries);
+    if (!selectedCategory) return rows;
+    return rows.map((row, index) => ({
+      ...row,
+      categoryAmount: monthlyRows[index].amount,
+    }));
+  }, [filteredEntries, monthlyRows, selectedCategory]);
 
   const selectedMonthCode = useMemo(() => {
     if (!selectedMonth) return null;
@@ -386,7 +427,6 @@ function AccountBookAnnualContent() {
     );
   }, [insightEntries]);
 
-  const maxMonthlyAmount = Math.max(...monthlyRows.map((row) => row.amount), 0);
 
   const activeMonthCount = useMemo(
     () => monthlyRows.filter((row) => row.amount > 0).length,
@@ -565,8 +605,8 @@ function AccountBookAnnualContent() {
               showPaymentMix={kind === "expense"}
               selectedCategory={selectedCategory}
               selectedMonth={selectedMonth}
-              monthlyRows={monthlyRows}
-              maxMonthlyAmount={maxMonthlyAmount}
+              monthlyRows={flowRows}
+              maxMonthlyAmount={Math.max(...flowRows.map((row) => row.amount), 0)}
               maskAmount={maskAmount}
               onClearCategory={() => setSelectedCategory(null)}
               onClearMonth={() => setSelectedMonth(null)}

@@ -480,6 +480,13 @@ export const StMonthLine = styled.button<{ $active: boolean }>`
     background: ${({ $active }) => ($active ? "#3182f6" : "#c3ccd6")};
   }
 
+  /* 분류를 골랐을 때 그 달 막대 안에서 분류만큼 채움 */
+  .part {
+    height: 100%;
+    border-radius: inherit;
+    background: #3182f6;
+  }
+
   /* 결제 비율 글자: 막대 칸 아래 줄, 막대 시작선에 맞춤 */
   .mix {
     grid-column: 3 / -1;
@@ -757,6 +764,13 @@ export const StDeductionList = styled.dl`
     color: ${({ theme }) => theme.colors.gray800};
     font-weight: 800;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* 공제에서 빠지는 돈: 흐린 글씨로 따로 */
+  .out dt,
+  .out dd {
+    color: ${({ theme }) => theme.semantic.subText};
+    font-weight: 700;
   }
 
   .total {
