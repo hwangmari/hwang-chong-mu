@@ -73,6 +73,7 @@ import {
   paymentLabel,
   resolveMonthlyBudget,
   toIsoDate,
+  getFrequentPaymentTokens,
 } from "./utils";
 
 export default function WorkspaceLedgerView({
@@ -1233,6 +1234,12 @@ export default function WorkspaceLedgerView({
       ? `${monthLabel} ${selectedLedgerColumn.title} 내역${selectedExpenseMemberName ? ` · ${selectedExpenseMemberName}` : ""}`
       : `${monthLabel} 전체 내역${selectedExpenseMemberName ? ` · ${selectedExpenseMemberName}` : ""}`;
 
+  // 문장등록의 "자주 쓰는 결제" 버튼 (최근 많이 쓴 결제 수단 5개)
+  const frequentPaymentTokens = useMemo(
+    () => getFrequentPaymentTokens(entriesWithPermissions),
+    [entriesWithPermissions],
+  );
+
   const existingEntryDuplicateKeys = useMemo(
     () =>
       new Set(
@@ -1469,6 +1476,7 @@ export default function WorkspaceLedgerView({
             onSaveImageEntries={registerModal.saveExtractedImageEntries}
             onClearImageEntries={registerModal.clearExtractedImageEntries}
             onSubmit={registerModal.submitNaturalInput}
+            paymentTokens={frequentPaymentTokens}
           />
         ) : null}
 

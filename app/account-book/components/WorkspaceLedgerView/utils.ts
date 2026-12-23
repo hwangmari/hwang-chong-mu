@@ -1459,3 +1459,69 @@ export function createWorkspaceSeedEntries(
     memo: "",
   }));
 }
+
+// ── 문장등록 "자주 쓰는 결제" 버튼 ──
+// 누르면 문장 끝에 결제 수단 낱말을 붙인다. 붙이는 낱말은 위 문장 해석 규칙(detectPayment·
+// inferCardCompanyFromText)이 그대로 알아듣는 이름이어야 한다.
+const CHECK_BRAND_TOKENS: Record<string, string> = {
+  네이버페이: "네이버페이",
+  카카오: "카카오페이",
+  토스: "토스페이",
+  페이코: "페이코",
+};
+
+/** 결제 버튼이 붙이는 낱말 전체 — 다른 버튼을 누르면 이 중 이미 있던 낱말을 지우고 바꾼다 */
+export const PAYMENT_SHORTCUT_TOKENS: readonly string[] = [
+  ...CARD_COMPANY_OPTIONS.filter((company) => company !== WELFARE_CARD_LABEL),
+  ...Object.values(CHECK_BRAND_TOKENS),
+  "체크카드",
+  "현금영수증",
+  "현금",
+];
+
+function toPaymentShortcutToken(entry: {
+  payment: PaymentType;
+  cardCompany?: string;
+  cashReceipt?: boolean;
+}) {
+  if (entry.payment === "cash") return entry.cashReceipt ? "현금영수증" : "현금";
+  if (entry.payment === "check_card") {
+    return CHECK_BRAND_TOKENS[entry.cardCompany || ""] || "체크카드";
+  }
+  const company = entry.cardCompany || "";
+  // 복지카드·목록에 없는 이름은 문장으로 알아듣지 못해 버튼으로 만들지 않는다
+  return PAYMENT_SHORTCUT_TOKENS.includes(company) ? company : "";
+}
+
+/** 최근 지출에서 많이 쓴 결제 수단 순서대로 (기본 최근 180일, 기록이 없으면 전체) */
+export function getFrequentPaymentTokens(
+  entries: Array<{
+    type: EntryType;
+    date: string;
+    payment: PaymentType;
+    cardCompany?: string;
+    cashReceipt?: boolean;
+  }>,
+  limit = 5,
+) {
+  const expenses = entries.filter((entry) => entry.type === "expense");
+  const since = toIsoDate(subDays(new Date(), 180));
+  const recent = expenses.filter((entry) => entry.date >= since);
+  const counts = new Map<string, number>();
+  for (const entry of recent.length > 0 ? recent : expenses) {
+    const token = toPaymentShortcutToken(entry);
+    if (token) counts.set(token, (counts.get(token) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([token]) => token);
+}
+
+/** 문장 속 결제 낱말을 고른 것으로 바꾼다(없으면 끝에 붙임). 같은 걸 다시 누르면 뺀다 */
+export function applyPaymentToken(text: string, token: string) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const had = words.includes(token);
+  const rest = words.filter((word) => !PAYMENT_SHORTCUT_TOKENS.includes(word));
+  return (had ? rest : [...rest, token]).join(" ") + (had ? "" : " ");
+}

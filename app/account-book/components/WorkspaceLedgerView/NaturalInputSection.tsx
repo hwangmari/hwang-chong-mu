@@ -14,8 +14,10 @@ import {
   StAbModalDescription,
   StAbPrimaryButton,
   StAbSecondaryButton,
+  StAbChip,
   media,
 } from "../shared";
+import { applyPaymentToken } from "./utils";
 import type { AccountEntry } from "../../types";
 import ImageCaptureSection from "./ImageCaptureSection";
 import type { ExtractedImageEntryCandidate } from "./types";
@@ -42,6 +44,8 @@ type Props = {
   onSaveImageEntries: (entries: ExtractedImageEntryCandidate[]) => void;
   onClearImageEntries: () => void;
   onSubmit: () => void;
+  /** 자주 쓰는 결제 수단 낱말 (많이 쓴 순) — 누르면 문장 끝에 붙는다 */
+  paymentTokens: string[];
 };
 
 export default function NaturalInputSection({
@@ -64,6 +68,7 @@ export default function NaturalInputSection({
   onSaveImageEntries,
   onClearImageEntries,
   onSubmit,
+  paymentTokens,
 }: Props) {
   const naturalInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -107,6 +112,29 @@ export default function NaturalInputSection({
                 onKeyDown={handleNaturalKeyDown}
                 placeholder="예: 오늘 스타벅스 카페 네이버현대카드 6000원"
               />
+              {paymentTokens.length > 0 ? (
+                <StPaymentShortcuts role="group" aria-label="자주 쓰는 결제">
+                  {paymentTokens.map((token) => {
+                    const isActive = naturalInput
+                      .split(/\s+/)
+                      .includes(token);
+                    return (
+                      <StAbChip
+                        key={token}
+                        type="button"
+                        $active={isActive}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          onChangeInput(applyPaymentToken(naturalInput, token));
+                          naturalInputRef.current?.focus();
+                        }}
+                      >
+                        {token}
+                      </StAbChip>
+                    );
+                  })}
+                </StPaymentShortcuts>
+              ) : null}
             </StComposerCard>
 
             {naturalInput.trim() ? (
@@ -197,6 +225,14 @@ const StComposerCard = styled.section`
   @media (max-width: 720px) {
     margin-top: 0.1rem;
   }
+`;
+
+// 입력칸 바로 아래 결제 수단 버튼 줄 — 좁으면 줄바꿈
+const StPaymentShortcuts = styled.div`
+  margin-top: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 `;
 
 const StNaturalInput = styled.input`
