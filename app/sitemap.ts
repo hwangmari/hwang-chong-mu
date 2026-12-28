@@ -13,6 +13,8 @@ const STATIC_ROUTES = [
   "",
   ...SERVICE_ROUTES,
   "/blog",
+  // 레슨 일지는 개인용이지만, 요약본·팁만 모은 공개 노트는 검색에 올린다
+  "/lesson/notes",
   "/office",
   "/portfolio",
   "/privacy",

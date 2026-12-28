@@ -321,7 +321,8 @@ export default function LessonPage() {
         title: INTRO_TITLE,
         description: (
           <>
-            <StOwnerPill>👤 {user.nickname}의 레슨 일지</StOwnerPill>
+            <StOwnerPill>👤 {user.nickname}의 레슨 일지</StOwnerPill>{" "}
+            <StHintLink href="/lesson/notes">공개 노트 보기</StHintLink>
             <br />
             {roomId
               ? "레슨에서 배운 걸 생각나는 대로 적어 두면, 운동 기록에도 테니스로 함께 남아요."

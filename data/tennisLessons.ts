@@ -68,13 +68,13 @@ export const TENNIS_LESSONS: TennisLesson[] = [
 ];
 
 /** 총 운동 시간 (운동 기록에 넘길 값) */
-export function lessonMinutes(lesson: TennisLesson): number {
+export function lessonMinutes(lesson: Pick<TennisLesson, "parts">): number {
   return lesson.parts.reduce((sum, p) => sum + p.minutes, 0);
 }
 
-/** "레슨 20분 · 볼머신 20분" */
-export function lessonPartsLabel(lesson: TennisLesson): string {
-  return lesson.parts.map((p) => `${p.name} ${p.minutes}분`).join(" · ");
+/** "레슨 20분 · 볼머신 20분" — 시간을 안 적은 구성(0분)은 이름만 ("스트링 교체") */
+export function lessonPartsLabel(lesson: Pick<TennisLesson, "parts">): string {
+  return lesson.parts.map((p) => (p.minutes > 0 ? `${p.name} ${p.minutes}분` : p.name)).join(" · ");
 }
 
 /** 구성 이름에 "게임"이 들어가면 게임, 나머지(레슨·볼머신·랠리·서브 연습…)는 레슨으로 본다 */
@@ -83,7 +83,7 @@ export function isGamePart(name: string): boolean {
 }
 
 /** 그날 한 것: 레슨을 했는지, 게임을 했는지 (둘 다일 수 있다). 구성이 없으면 레슨으로 본다 */
-export function lessonKinds(lesson: TennisLesson): { lesson: boolean; game: boolean } {
+export function lessonKinds(lesson: Pick<TennisLesson, "parts">): { lesson: boolean; game: boolean } {
   if (lesson.parts.length === 0) return { lesson: true, game: false };
   return {
     lesson: lesson.parts.some((p) => !isGamePart(p.name)),

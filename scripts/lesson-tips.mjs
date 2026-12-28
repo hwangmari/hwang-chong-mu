@@ -63,7 +63,7 @@ async function list(all) {
   // 이미 쓰는 주제 이름 — 새 팁도 같은 이름으로 맞추라고 함께 보여 준다
   const topics = [...new Set(rows.flatMap((r) => (r.tips ?? []).map((t) => t.topic)))];
   // 예전 출력 모양(tips_at·raw_at)을 그대로 유지한다
-  const out = rows.map((r) => ({ id: r.id, date: r.date, parts: r.parts, raw: r.raw, tips: r.tips, tips_at: r.tipsAt, raw_at: r.rawAt }));
+  const out = rows.map((r) => ({ id: r.id, date: r.date, parts: r.parts, raw: r.raw, tips: r.tips, summary: r.summary ?? "", tips_at: r.tipsAt, raw_at: r.rawAt }));
   console.log(JSON.stringify({ topics, lessons: all ? out : out.filter((r, i) => pending(rows[i])) }, null, 2));
 }
 
@@ -91,10 +91,30 @@ async function set(id, dry) {
   console.log(`✓ ${row.date} 일지에 팁 ${tips.length}묶음을 넣었어요`);
 }
 
+// 공개 노트(/lesson/notes)에 나갈 요약본. 원문에서 건강·회사 사람·남의 이름 같은 개인적인 내용은 빼고,
+// 남이 읽어도 되는 2~4문장으로 쓴다. 빈 글자를 넣으면 그 일지는 공개 페이지에서 내려간다.
+// (supabase/20261229_tennis_lesson_public_notes.sql 실행 필요)
+async function summary(id, dry) {
+  if (!UUID_RE.test(id ?? "")) throw new Error("일지 id(uuid)를 넣어 주세요");
+  const text = readFileSync(0, "utf8").trim();
+  if (text.length > 1000) throw new Error("요약본은 1000자까지만 넣어 주세요");
+  if (dry) { console.log(text); return; }
+  let row;
+  try {
+    row = await rpc("tennis_lesson_set_summary", { p_user_id: needUser(), p_id: id, p_summary: text });
+  } catch (e) {
+    if (/NOT_FOUND/.test(e.message)) throw new Error("그 id 의 일지가 없어요 (다른 계정의 일지일 수도 있어요)");
+    throw e;
+  }
+  console.log(text ? `✓ ${row.date} 일지에 공개 요약본을 넣었어요` : `✓ ${row.date} 일지를 공개 노트에서 내렸어요`);
+}
+
 try {
+  const target = rest.find((a) => !a.startsWith("--"));
   if (cmd === "list") await list(rest.includes("--all"));
-  else if (cmd === "set") await set(rest.find((a) => !a.startsWith("--")), rest.includes("--dry"));
-  else { console.error("사용법: node scripts/lesson-tips.mjs list [--all] | set <id> [--dry] < tips.json  (--user <계정 id> 또는 LESSON_USER_ID)"); process.exit(1); }
+  else if (cmd === "set") await set(target, rest.includes("--dry"));
+  else if (cmd === "summary") await summary(target, rest.includes("--dry"));
+  else { console.error("사용법: node scripts/lesson-tips.mjs list [--all] | set <id> [--dry] < tips.json | summary <id> [--dry] < 요약.txt  (--user <계정 id> 또는 LESSON_USER_ID)"); process.exit(1); }
 } catch (e) {
   console.error(e.message);
   process.exit(1);
