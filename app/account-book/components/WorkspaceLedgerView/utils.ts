@@ -38,6 +38,7 @@ export const CHECK_CARD_BRAND_OPTIONS = [
   "카카오",
   "토스",
   "페이코",
+  "제로페이",
 ] as const;
 
 // 카드사별 혜택 실적 기준액(원). 이 금액 이상 써야 혜택을 받는다. 필요 시 여기서 추가/수정.
@@ -469,6 +470,7 @@ const CHECK_CARD_BRAND_PATTERNS = [
   [/카카오페이|카카오\s*pay/i, "카카오"],
   [/토스페이|토스\s*pay|토스결제/i, "토스"],
   [/페이코|\bpayco\b/i, "페이코"],
+  [/제로페이|zero\s*pay/i, "제로페이"],
 ] as const;
 
 const KOREAN_UNIT_AMOUNT_PATTERN =
@@ -1052,7 +1054,7 @@ function detectEntryType(text: string): EntryType {
 function detectPayment(text: string, type: EntryType): PaymentType {
   if (type === "income") return "cash";
   if (
-    /네이버페이|네이버\s*pay|네이버하나머니|하나머니|카카오페이|카카오\s*pay|토스페이|토스\s*pay|페이코|payco/i.test(
+    /네이버페이|네이버\s*pay|네이버하나머니|하나머니|카카오페이|카카오\s*pay|토스페이|토스\s*pay|페이코|payco|제로페이|zero\s*pay/i.test(
       text,
     )
   ) {
@@ -1468,6 +1470,7 @@ const CHECK_BRAND_TOKENS: Record<string, string> = {
   카카오: "카카오페이",
   토스: "토스페이",
   페이코: "페이코",
+  제로페이: "제로페이",
 };
 
 /** 결제 버튼이 붙이는 낱말 전체 — 다른 버튼을 누르면 이 중 이미 있던 낱말을 지우고 바꾼다 */
