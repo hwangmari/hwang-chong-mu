@@ -29,7 +29,6 @@ import {
   findUnlinkedTennisActivity,
   importRoomLessons,
   LESSON_STORE_MISSING,
-  needsTips,
   saveLesson,
   type LessonRecord,
 } from "./repository";
@@ -124,7 +123,6 @@ export default function LessonPage() {
   }, [roomId, userId, loading, lessons]);
 
   const lessonDates = useMemo(() => new Set(lessons.map((l) => l.date)), [lessons]);
-  const pendingCount = useMemo(() => lessons.filter(needsTips).length, [lessons]);
   const tipLessons = useMemo(() => lessons.filter((l) => l.tips.length > 0), [lessons]);
   const roomUnmoved = roomId ? unmoved : 0;
   const roomPending = roomUnmoved === null || roomUnmoved > 0;
@@ -393,7 +391,7 @@ export default function LessonPage() {
           {tab === "list" ? (
             <LessonList loading={loading} lessons={lessons} busy={busy} onEdit={startEdit} onRemove={remove} />
           ) : (
-            <TipBoard loading={loading} lessons={tipLessons} pendingCount={pendingCount} />
+            <TipBoard loading={loading} lessons={tipLessons} />
           )}
         </>
       )}

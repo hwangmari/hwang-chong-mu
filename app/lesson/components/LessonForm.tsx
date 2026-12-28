@@ -189,10 +189,6 @@ export default function LessonForm({
       </StActions>
 
       {footnote ? <StCardHint>{footnote}</StCardHint> : null}
-
-      <StCardHint>
-        팁은 화면에서 쓰지 않아요. 적어 둔 메모를 <b>나중에 클로드가 읽고</b> 주제별로 정리해 채워요.
-      </StCardHint>
     </StCard>
   );
 }

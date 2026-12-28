@@ -69,13 +69,6 @@ function normalize(lesson: LessonRecord): LessonRecord {
   };
 }
 
-/** 팁이 아직 없거나, 팁을 채운 뒤 메모를 고쳐서 다시 정리해야 하는지 */
-export function needsTips(lesson: LessonRecord): boolean {
-  if (lesson.tips.length === 0) return true;
-  if (!lesson.tipsAt) return false;
-  return new Date(lesson.rawAt).getTime() > new Date(lesson.tipsAt).getTime();
-}
-
 /** 내 일지 전체 (날짜 내림차순). 로그아웃 상태면 빈 목록 */
 export async function fetchLessons(): Promise<LessonRecord[]> {
   const data = await api<{ lessons: LessonRecord[] }>("/api/lesson");

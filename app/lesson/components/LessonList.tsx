@@ -11,7 +11,7 @@ import {
   StEditBtn,
   StEmpty,
 } from "@/app/gift-log/page.styles";
-import { needsTips, type LessonRecord } from "../repository";
+import { type LessonRecord } from "../repository";
 import {
   StLessonDate,
   StLessonHead,
@@ -61,7 +61,6 @@ export default function LessonList({ loading, lessons, busy, onEdit, onRemove }:
         <StLessonList>
           {lessons.map((lesson) => {
             const minutes = lessonMinutes(lesson);
-            const pending = needsTips(lesson);
             return (
               <StLessonItem key={lesson.id}>
                 <StLessonHead>
@@ -71,9 +70,6 @@ export default function LessonList({ loading, lessons, busy, onEdit, onRemove }:
                       {lessonKinds(lesson).game ? <StPill $tone="game">게임</StPill> : null}
                       {lesson.parts.length > 0 ? <span>{lessonPartsLabel(lesson)}</span> : null}
                       {minutes > 0 && lesson.parts.length > 1 ? <span>· 총 {formatDurationMin(minutes)}</span> : null}
-                      {pending ? (
-                        <StPill $tone="amber">{lesson.tips.length === 0 ? "팁 정리 전" : "다시 정리"}</StPill>
-                      ) : null}
                       {lesson.activityId ? (
                         <StPill $tone="teal">운동 기록 ✓</StPill>
                       ) : (

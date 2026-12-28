@@ -5,7 +5,6 @@ import { SkeletonList } from "@/components/common/Skeleton";
 import {
   StCard,
   StCardHead,
-  StCardHint,
   StCardTitle,
   StEmpty,
 } from "@/app/gift-log/page.styles";
@@ -46,10 +45,9 @@ function shortDate(iso: string) {
 type Props = {
   loading: boolean;
   lessons: LessonRecord[];
-  pendingCount: number;
 };
 
-export default function TipBoard({ loading, lessons, pendingCount }: Props) {
+export default function TipBoard({ loading, lessons }: Props) {
   const groups = useMemo(() => groupByTopic(lessons), [lessons]);
 
   if (loading) return <SkeletonList count={1} lines={6} />;
@@ -61,7 +59,7 @@ export default function TipBoard({ loading, lessons, pendingCount }: Props) {
       </StCardHead>
 
       {groups.length === 0 ? (
-        <StEmpty>아직 정리된 팁이 없어요. 일지를 적어 두면 클로드가 읽고 주제별로 채워요.</StEmpty>
+        <StEmpty>아직 모인 팁이 없어요.</StEmpty>
       ) : (
         <div>
           {groups.map((group) => (
@@ -81,12 +79,6 @@ export default function TipBoard({ loading, lessons, pendingCount }: Props) {
           ))}
         </div>
       )}
-
-      {pendingCount > 0 ? (
-        <StCardHint>
-          아직 정리 전인 일지 <b>{pendingCount}건</b>은 여기에 없어요. 클로드에게 &quot;레슨 팁 정리해 줘&quot;라고 하면 채워져요.
-        </StCardHint>
-      ) : null}
     </StCard>
   );
 }
