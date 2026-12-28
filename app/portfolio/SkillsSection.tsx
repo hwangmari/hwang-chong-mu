@@ -111,7 +111,7 @@ export default function SkillsSection() {
 
 const StSection = styled.section`
   background: ${({ theme }) => theme.colors.gray50};
-  padding: 1.9rem 0;
+  padding: clamp(2.5rem, 5vw, 4rem) 0; /* 섹션 사이 숨 쉴 여백 (2026-11 가독성) */
   border-top: 1px solid ${({ theme }) => theme.semantic.border};
   scroll-margin-top: 4.5rem;
 `;
@@ -181,7 +181,7 @@ const StStrengthCard = styled.div<{ $tone: Strength["tone"] }>`
   }
 
   strong {
-    font-size: 0.92rem;
+    font-size: 1rem;
     font-weight: 800;
     color: ${({ theme }) => theme.semantic.text};
     word-break: keep-all;
@@ -189,7 +189,7 @@ const StStrengthCard = styled.div<{ $tone: Strength["tone"] }>`
 
   p {
     margin: 0;
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     line-height: 1.65;
     color: ${({ theme }) => theme.colors.gray600};
     word-break: keep-all;
@@ -231,7 +231,7 @@ const StTag = styled.span<{ $variant: "solid" | "soft" | "primary" }>`
   border-radius: 0.5rem;
   border: 1px solid
     ${({ theme, $variant }) => ($variant === "soft" ? theme.semantic.border : "transparent")};
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 600;
 
   background: ${({ theme, $variant }) =>

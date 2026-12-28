@@ -46,7 +46,7 @@ export function SectionTitle({ title, id }: { title: string; id?: string }) {
 }
 
 const StTitleBlock = styled.div`
-  margin-bottom: 1.1rem;
+  margin-bottom: 1.5rem;
 
   h2 {
     font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;

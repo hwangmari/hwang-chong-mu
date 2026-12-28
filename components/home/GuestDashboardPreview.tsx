@@ -24,6 +24,7 @@ import DashboardIntro, {
 import {
   CalendarBoard,
   GaugeRing,
+  InsightBoard,
   RoomBoard,
   WidgetShell,
   StBoard,
@@ -101,6 +102,34 @@ const SAMPLE_GAUGES: SampleGauge[] = [
   { id: "account-book", tone: "amber", value: "70%", label: "이달 예산 사용", ratio: 0.7 },
   { id: "workout", tone: "blue", value: "12일", label: "이달 30일 중", ratio: 0.4 },
   { id: "overtime", tone: "orange", value: "6시간", label: "이달 20시간 중", ratio: 0.32 },
+];
+
+// ── 💡 나만의 소식: 로그인하면 내 기록으로 바뀌는 자리. 위 게이지 예시와 숫자가 어긋나지 않게 맞춘다 ──
+const SAMPLE_INSIGHTS: {
+  id: ServiceId;
+  tone: WidgetTone;
+  text: string;
+  detail: string;
+}[] = [
+  {
+    id: "account-book",
+    tone: "amber",
+    // 예산 70만원 중 20일 동안 49만원(70%)을 쓴 30일짜리 달로 맞춘 숫자
+    text: "이 속도면 월말에 예산을 약 3.5만원 넘겨요",
+    detail: "하루 평균 2.5만원 · 남은 10일은 하루 2.1만원까지",
+  },
+  {
+    id: "workout",
+    tone: "blue",
+    text: "이번 주는 지난주 이맘때보다 운동을 1일 더 했어요",
+    detail: "이번 주 어제까지 3일 · 지난주 같은 요일까지 2일",
+  },
+  {
+    id: "overtime",
+    tone: "orange",
+    text: "이번 달 야근이 지난달 이맘때보다 2시간 적어요",
+    detail: "이번 달 6시간 · 지난달 같은 날까지 8시간",
+  },
 ];
 
 // ── 📊 서비스 현황: 로그인 후와 같은 줄 모양으로, 서비스마다 한 줄 ──
@@ -346,6 +375,27 @@ export default function GuestDashboardPreview({ wide = false }: { wide?: boolean
     <StSection $wide={wide}>
       {/* ⓪ 머리말 + 장점 띠 — 로그인 전에만 (로그인 후에는 설명 없이 바로 판이 시작한다) */}
       <DashboardIntro />
+
+      {/* ⓪-2 나만의 소식 — 로그인 후 화면과 같은 부품으로 예시를 그린다 */}
+      <StRise style={{ animationDelay: "120ms" }}>
+        <InsightBoard
+          insights={SAMPLE_INSIGHTS.map((sample, index) => {
+            const service = byId(sample.id);
+            return {
+              id: `sample-${sample.id}`,
+              service: sample.id,
+              icon: service.icon,
+              tone: sample.tone,
+              text: sample.text,
+              detail: sample.detail,
+              href: service.href,
+              priority: SAMPLE_INSIGHTS.length - index,
+            };
+          })}
+          loading={false}
+          note={SAMPLE_NOTE}
+        />
+      </StRise>
 
       {/* ① 이번 달 게이지 띠 */}
       <StRise style={{ animationDelay: "180ms" }}>

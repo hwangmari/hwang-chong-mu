@@ -20,11 +20,13 @@ import {
   upsertTodayDietWeight,
   type QuickHabitItem,
 } from "@/services/quickActions";
+import { fetchOvertimeRoomData, replaceOvertimeRoomRecords } from "@/services/overtime";
 
 // 위젯 우클릭 "빠른 등록" 모달: 서비스별 대표 기능 하나를 이동 없이 바로 등록한다.
-// - 가계부: 오늘 지출 / 운동: 오늘 활동 / 습관: 오늘 체크 / 다이어트: 오늘 몸무게
+// - 가계부: 오늘 지출 / 운동: 오늘 활동 / 습관: 오늘 체크 / 다이어트: 오늘 몸무게 / 야근: 오늘 야근 시간
+// 마이룸에서도 같은 창을 연다 (가구 옆에서 '바로 기록').
 
-export type QuickService = "account-book" | "workout" | "habit" | "diet";
+export type QuickService = "account-book" | "workout" | "habit" | "diet" | "overtime";
 
 export const QUICK_ACTION_META: Record<
   QuickService,
@@ -34,6 +36,7 @@ export const QUICK_ACTION_META: Record<
   workout: { label: "🏃 오늘 활동 바로 기록", title: "오늘 활동 기록" },
   habit: { label: "🌱 오늘 습관 체크", title: "오늘 습관 체크" },
   diet: { label: "⚖️ 오늘 몸무게 기록", title: "오늘 몸무게 기록" },
+  overtime: { label: "🌙 오늘 야근 바로 기록", title: "오늘 야근 기록" },
 };
 
 export default function QuickActionModal({
@@ -62,6 +65,10 @@ export default function QuickActionModal({
 
   // 다이어트
   const [weight, setWeight] = useState("");
+
+  // 야근 (분 단위)
+  const [before10, setBefore10] = useState("");
+  const [after10, setAfter10] = useState("");
 
   // 습관
   const [habitItems, setHabitItems] = useState<QuickHabitItem[] | null>(null);
@@ -128,6 +135,41 @@ export default function QuickActionModal({
     try {
       await upsertAccountBookEntry(entry, activeUserId);
       await finish("지출이 등록되었습니다! 💰");
+    } catch {
+      await openAlert("등록에 실패했습니다 ㅠㅠ 잠시 후 다시 시도해주세요.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 야근 계산기는 방의 기록을 통째로 바꿔 쓰는 방식이라, 지금 기록을 먼저 다 읽고 오늘 것 하나를 덧붙여 저장한다
+  // (야근 계산기 화면이 저장하는 방식과 같다). 읽기에 실패하면 저장하지 않는다 — 빈 목록으로 덮어쓰면 기록이 사라진다.
+  const saveOvertime = async () => {
+    const roomId = String(resourceRef.roomId ?? "");
+    const before = parseInt(before10.replace(/[^0-9]/g, "") || "0", 10);
+    const after = parseInt(after10.replace(/[^0-9]/g, "") || "0", 10);
+    if (!roomId) {
+      await openAlert("야근 방 연결 정보를 찾을 수 없어요. 연결을 다시 확인해주세요.");
+      return;
+    }
+    if (before + after <= 0 || before > 600 || after > 600) {
+      await openAlert("야근 시간을 분으로 입력해주세요! (예: 90)");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { room, records } = await fetchOvertimeRoomData(roomId);
+      await replaceOvertimeRoomRecords(room.id, [
+        ...records,
+        {
+          id: crypto.randomUUID(),
+          date: today,
+          before10Minutes: before,
+          after10Minutes: after,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      await finish("야근이 기록되었습니다! 🌙");
     } catch {
       await openAlert("등록에 실패했습니다 ㅠㅠ 잠시 후 다시 시도해주세요.");
     } finally {
@@ -311,6 +353,38 @@ export default function QuickActionModal({
           </StForm>
         ) : null}
 
+        {service === "overtime" ? (
+          <StForm>
+            <StField>
+              <StLabel>밤 10시 전 야근 (분)</StLabel>
+              <StInput
+                value={before10}
+                onChange={(e) => setBefore10(e.target.value)}
+                placeholder="예: 90"
+                inputMode="numeric"
+                autoFocus
+              />
+            </StField>
+            <StField>
+              <StLabel>밤 10시 이후 (분)</StLabel>
+              <StInput
+                value={after10}
+                onChange={(e) => setAfter10(e.target.value)}
+                placeholder="없으면 비워 두세요"
+                inputMode="numeric"
+              />
+            </StField>
+            <StActions>
+              <StButton type="button" onClick={onClose}>
+                취소
+              </StButton>
+              <StButton type="button" $primary disabled={saving} onClick={saveOvertime}>
+                {saving ? "등록 중…" : "등록"}
+              </StButton>
+            </StActions>
+          </StForm>
+        ) : null}
+
         {service === "diet" ? (
           <StForm>
             <StField>
@@ -376,7 +450,7 @@ export default function QuickActionModal({
 const StOverlay = styled.div`
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 1200; /* 전체 화면 마이룸(1100) 위에도 뜬다 */
   background: rgba(0, 0, 0, 0.4);
 `;
 
@@ -385,7 +459,7 @@ const StCard = styled.div`
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 130;
+  z-index: 1210;
   width: min(20rem, calc(100vw - 2rem));
   padding: 1.25rem;
   border-radius: 1.25rem;

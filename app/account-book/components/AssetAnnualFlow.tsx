@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import styled from "styled-components";
+import SectionAmountToggle from "./SectionAmountToggle";
 import { formatAmount } from "./WorkspaceLedgerView/utils";
 
 export type AssetFlowRow = {
@@ -18,6 +19,8 @@ type Props = {
   isLoading: boolean;
   year: number;
   isAmountHidden: boolean;
+  /** 있으면 제목 옆에 이 섹션만 금액을 열고 닫는 버튼 (연간 상세) */
+  onToggleAmount?: () => void;
 };
 
 function signed(value: number) {
@@ -33,6 +36,7 @@ export default function AssetAnnualFlow({
   isLoading,
   year,
   isAmountHidden,
+  onToggleAmount,
 }: Props) {
   const yearNet = useMemo(
     () => rows.reduce((sum, row) => sum + row.monthly, 0),
@@ -60,7 +64,16 @@ export default function AssetAnnualFlow({
     <StCard>
       <StHeader>
         <div>
-          <StTitle>{year}년 자산 축적 흐름</StTitle>
+          <StTitleRow>
+            <StTitle>{year}년 자산 축적 흐름</StTitle>
+            {onToggleAmount ? (
+              <SectionAmountToggle
+                hidden={isAmountHidden}
+                onToggle={onToggleAmount}
+                label="자산 축적 흐름"
+              />
+            ) : null}
+          </StTitleRow>
           <StSubTitle>
             실제 저축(입금·가계부)만 · 이체·초기잔액은 제외해요.
           </StSubTitle>
@@ -217,6 +230,12 @@ const StGoalBottom = styled.div`
     font-weight: 800;
     color: #6a7c9c;
   }
+`;
+
+const StTitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 `;
 
 const StHeader = styled.div`

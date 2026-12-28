@@ -60,8 +60,8 @@ export default function ProjectCard({
   const panelId = `${anchorId ?? title}-panel`;
 
   return (
-    <StToyRow id={anchorId}>
-      {/* 윗단: 왼쪽 설명 / 오른쪽 미리보기. 두 칸은 같은 줄에서 아래 끝이 맞는다 */}
+    <StToyRow id={anchorId} $open={open}>
+      {/* 윗단: 미리보기 위, 설명 아래 (두 칸 카드 그리드 안) */}
       <StRowMain>
         <StRowText>
           <StHeader>
@@ -156,12 +156,13 @@ export default function ProjectCard({
   );
 }
 
-const StToyRow = styled.article`
+const StToyRow = styled.article<{ $open: boolean }>`
+  grid-column: ${({ $open }) => ($open ? "1 / -1" : "auto")};
   display: flex;
   flex-direction: column;
   background-color: ${({ theme }) => theme.colors.white};
-  padding: 1.1rem 1.15rem 1.15rem;
-  border-radius: 1rem;
+  padding: 1.25rem 1.35rem 1.35rem;
+  border-radius: 1.1rem;
   border: 1px solid ${({ theme }) => theme.semantic.border};
   position: relative;
   transition:
@@ -195,21 +196,13 @@ const StToyRow = styled.article`
   }
 `;
 
-/* 데스크톱: 설명 칸이 조금 더 넓고, 두 칸 아래 끝이 맞도록 stretch */
+/* 카드 한 칸: 미리보기 위, 설명 아래. 설명이 남는 높이를 채워 버튼 줄이 카드 바닥에 붙는다 */
 const StRowMain = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 1.25rem;
-
-  @media (max-width: 1023px) {
-    gap: 0.85rem;
-  }
-
-  @media (max-width: 767px) {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 1rem;
+  flex: 1;
 `;
 
 const StRowText = styled.div`
@@ -221,10 +214,11 @@ const StRowText = styled.div`
 const StRowAside = styled.div`
   display: flex;
   min-width: 0;
+  order: -1;
 
-  /* 모바일에서는 미리보기가 위, 설명이 아래 */
-  @media (max-width: 767px) {
-    order: -1;
+  /* 두 칸일 때만: 같은 줄 두 카드의 제목 높이를 맞추려고 미리보기 높이를 고정 (가장 큰 달력 장면 기준) */
+  @media (min-width: 1024px) {
+    height: 15.5rem;
   }
 `;
 
@@ -237,12 +231,12 @@ const StHeader = styled.div`
     gap: 0.1rem;
 
     h3 {
-      font-size: 1.05rem;
+      font-size: 1.15rem;
       line-height: 1.35;
     }
 
     .period {
-      font-size: 12px;
+      font-size: 0.82rem;
       color: ${({ theme }) => theme.colors.gray500};
       font-weight: 500;
     }
@@ -266,7 +260,7 @@ const StServiceLink = styled(Link)`
   background-color: ${({ theme }) => theme.colors.gray900};
   color: ${({ theme }) => theme.colors.white};
 
-  font-size: 12px;
+  font-size: 0.82rem;
   font-weight: 700;
   border-radius: 2rem;
   transition: opacity 0.2s;
@@ -280,12 +274,8 @@ const StServiceLink = styled(Link)`
 const StDescriptionBody = styled.div`
   margin-bottom: 0.7rem;
   max-width: 72ch;
-  line-height: 1.6;
-  font-size: 0.85rem;
-
-  @media (max-width: 767px) {
-    font-size: 0.82rem;
-  }
+  line-height: 1.7;
+  font-size: 0.95rem;
 `;
 
 const StMoreButton = styled.button`
@@ -297,7 +287,7 @@ const StMoreButton = styled.button`
   border: 1px solid ${({ theme }) => theme.colors.gray200};
   background: ${({ theme }) => theme.colors.gray50};
   color: ${({ theme }) => theme.colors.gray700};
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease;
@@ -347,7 +337,7 @@ const StDetailRow = styled.div`
   align-items: baseline;
   line-height: 1.6;
 
-  font-size: 13px;
+  font-size: 0.9rem;
 
   .content {
     flex: 1;
