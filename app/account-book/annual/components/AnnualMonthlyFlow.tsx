@@ -1,3 +1,5 @@
+import SectionAmountToggle from "../../components/SectionAmountToggle";
+import type { SectionAmount } from "../types";
 import {
   StCard,
   StSectionHeader,
@@ -60,7 +62,7 @@ type AnnualMonthlyFlowProps = {
   selectedMonth: string | null;
   monthlyRows: MonthlyFlowRow[];
   maxMonthlyAmount: number;
-  maskAmount: (value: number) => string;
+  amount: SectionAmount;
   onClearCategory: () => void;
   onClearMonth: () => void;
   onToggleMonth: (month: string) => void;
@@ -72,11 +74,12 @@ export default function AnnualMonthlyFlow({
   selectedMonth,
   monthlyRows,
   maxMonthlyAmount,
-  maskAmount,
+  amount,
   onClearCategory,
   onClearMonth,
   onToggleMonth,
 }: AnnualMonthlyFlowProps) {
+  const maskAmount = amount.mask;
   return (
     <StCard>
       <StSectionHeader>
@@ -97,6 +100,11 @@ export default function AnnualMonthlyFlow({
           {!selectedCategory && !selectedMonth ? (
             <StFilterChipPlaceholder aria-hidden="true" />
           ) : null}
+          <SectionAmountToggle
+            hidden={amount.hidden}
+            onToggle={amount.onToggle}
+            label="월별 흐름"
+          />
         </StSectionHeaderActions>
       </StSectionHeader>
       {selectedCategory ? (

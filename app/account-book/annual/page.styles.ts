@@ -148,7 +148,6 @@ export const StBackButton = styled.button`
   }
 `;
 
-
 export const StHeroCard = styled.section`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(min(320px, 100%), 1.05fr);
@@ -205,6 +204,7 @@ export const StSectionHeaderActions = styled.div`
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  gap: 0.4rem;
   min-width: 9.25rem;
   min-height: 2.25rem;
   flex-shrink: 0;

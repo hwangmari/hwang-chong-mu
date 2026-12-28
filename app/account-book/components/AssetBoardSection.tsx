@@ -9,11 +9,14 @@ import { useModal } from "@/components/common/ModalProvider";
 import type { useAssetData } from "../hooks/useAssetData";
 import type { AssetChangeType } from "../types";
 import { formatAmount } from "./WorkspaceLedgerView/utils";
+import SectionAmountToggle from "./SectionAmountToggle";
 
 type Props = {
   asset: ReturnType<typeof useAssetData>;
   currentYear: number;
   isAmountHidden: boolean;
+  /** 있으면 제목 옆에 이 섹션만 금액을 열고 닫는 버튼 (연간 상세) */
+  onToggleAmount?: () => void;
   // 투자 계좌 목표 진행용 — 계좌별 올해 순매수(매수−매도) 금액
   stockYearBuyByAccount?: Record<string, number>;
 };
@@ -48,6 +51,7 @@ export default function AssetBoardSection({
   asset,
   currentYear,
   isAmountHidden,
+  onToggleAmount,
   stockYearBuyByAccount,
 }: Props) {
   const { openConfirm } = useModal();
@@ -90,9 +94,12 @@ export default function AssetBoardSection({
       return next;
     });
   };
-  const [accountModal, setAccountModal] = useState<
-    { id?: string; name: string; kind: string; goalAmount: number } | null
-  >(null);
+  const [accountModal, setAccountModal] = useState<{
+    id?: string;
+    name: string;
+    kind: string;
+    goalAmount: number;
+  } | null>(null);
   const [changeModal, setChangeModal] = useState<ChangeModalState>(null);
   const [transferOpen, setTransferOpen] = useState(false);
 
@@ -129,7 +136,9 @@ export default function AssetBoardSection({
     );
   }, [activeAccounts, balanceByAccount]);
 
-  const renderAccountBlock = (account: (typeof asset.activeAccounts)[number]) => {
+  const renderAccountBlock = (
+    account: (typeof asset.activeAccounts)[number],
+  ) => {
     const balance = asset.balanceByAccount[account.id] || 0;
     const isExpanded = expandedId === account.id;
     const history = asset.changesByAccount(account.id);
@@ -350,6 +359,13 @@ export default function AssetBoardSection({
           <StSubTitle>통장별 잔액과 올해 축적 흐름을 관리해요.</StSubTitle>
         </div>
         <StHeaderActions>
+          {onToggleAmount ? (
+            <SectionAmountToggle
+              hidden={isAmountHidden}
+              onToggle={onToggleAmount}
+              label="자산"
+            />
+          ) : null}
           {asset.activeAccounts.length >= 2 ? (
             <StGhostButton type="button" onClick={() => setTransferOpen(true)}>
               이체
@@ -458,7 +474,9 @@ export default function AssetBoardSection({
           onClose={() => setChangeModal(null)}
           onSave={async (amount, date, memo) => {
             const signed =
-              changeModal.changeType === "withdraw" ? -Math.abs(amount) : amount;
+              changeModal.changeType === "withdraw"
+                ? -Math.abs(amount)
+                : amount;
             await asset.addChange({
               accountId: changeModal.accountId,
               amount: signed,
@@ -668,7 +686,11 @@ function TransferModal({
   const [memo, setMemo] = useState("");
   const numeric = Number(amount.replace(/,/g, ""));
   const valid =
-    fromId && toId && fromId !== toId && Number.isFinite(numeric) && numeric > 0;
+    fromId &&
+    toId &&
+    fromId !== toId &&
+    Number.isFinite(numeric) &&
+    numeric > 0;
   return (
     <StModalBackdrop onClick={onClose}>
       <StModal onClick={(event) => event.stopPropagation()}>
@@ -1155,9 +1177,7 @@ const StHistoryType = styled.span<{ $type: AssetChangeType }>`
     font-size: 0.7rem;
     font-weight: 800;
     color: ${({ $type }) =>
-      $type === "withdraw" || $type === "transfer_out"
-        ? "#c0808a"
-        : "#5b83c4"};
+      $type === "withdraw" || $type === "transfer_out" ? "#c0808a" : "#5b83c4"};
   }
 `;
 

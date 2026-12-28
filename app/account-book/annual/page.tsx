@@ -25,7 +25,12 @@ import type {
   ResolvedAccountEntry,
   ViewMode,
 } from "../types";
-import type { AnnualKind, PaymentKey } from "./types";
+import type {
+  AmountSection,
+  AnnualKind,
+  PaymentKey,
+  SectionAmount,
+} from "./types";
 import {
   StPage,
   StInsightGrid,
@@ -135,8 +140,21 @@ function AccountBookAnnualContent() {
   );
   // 연간 상세 진입 시 기본적으로 금액을 가린다(프라이버시). 토글로 열람.
   const [isAmountHidden, setIsAmountHidden] = useState(true);
-  const maskAmount = (value: number) =>
-    isAmountHidden ? "•••••" : formatAmount(value);
+  // 섹션별 금액 보기: 섹션 버튼으로 연 곳·닫은 곳만 기억하고, 나머지는 위 전체 버튼을 따른다.
+  // 전체 버튼을 누르면 섹션별 선택을 지우고 모두 같은 상태로 맞춘다.
+  const [sectionShown, setSectionShown] = useState<
+    Partial<Record<AmountSection, boolean>>
+  >({});
+  const isSectionHidden = (key: AmountSection) =>
+    !(sectionShown[key] ?? !isAmountHidden);
+  const amountFor = (key: AmountSection): SectionAmount => {
+    const hidden = isSectionHidden(key);
+    return {
+      hidden,
+      mask: (value: number) => (hidden ? "•••••" : formatAmount(value)),
+      onToggle: () => setSectionShown((prev) => ({ ...prev, [key]: hidden })),
+    };
+  };
 
   useEffect(() => {
     let active = true;
@@ -224,7 +242,8 @@ function AccountBookAnnualContent() {
     return map;
   }, [stockTrades, selectedYear]);
   const workspaceEntries = useMemo(
-    () => (store && workspace ? resolveWorkspaceEntries(store, workspace.id) : []),
+    () =>
+      store && workspace ? resolveWorkspaceEntries(store, workspace.id) : [],
     [store, workspace],
   );
   const scopedEntries = useMemo(() => {
@@ -245,8 +264,7 @@ function AccountBookAnnualContent() {
     const changeFlow = asset.changes
       .filter(
         (change) =>
-          change.changeType === "deposit" ||
-          change.changeType === "withdraw",
+          change.changeType === "deposit" || change.changeType === "withdraw",
       )
       .map((change) => ({ date: change.date, amount: change.amount }));
     const ledgerFlow = scopedEntries
@@ -294,7 +312,8 @@ function AccountBookAnnualContent() {
       return annualEntries.filter((entry) => entry.type === "income");
     if (kind === "asset") {
       return annualEntries.filter(
-        (entry) => entry.type === "expense" && isSavingsCategory(entry.category),
+        (entry) =>
+          entry.type === "expense" && isSavingsCategory(entry.category),
       );
     }
     return annualEntries.filter(
@@ -354,7 +373,9 @@ function AccountBookAnnualContent() {
 
   const insightEntries = useMemo(() => {
     if (!selectedMonthCode) return filteredEntries;
-    return filteredEntries.filter((entry) => entry.date.slice(5, 7) === selectedMonthCode);
+    return filteredEntries.filter(
+      (entry) => entry.date.slice(5, 7) === selectedMonthCode,
+    );
   }, [filteredEntries, selectedMonthCode]);
 
   const insightTotal = useMemo(
@@ -393,9 +414,7 @@ function AccountBookAnnualContent() {
     return Object.values(map)
       .map((group) => ({
         ...group,
-        entries: group.entries
-          .slice()
-          .sort((a, b) => b.amount - a.amount),
+        entries: group.entries.slice().sort((a, b) => b.amount - a.amount),
       }))
       .sort((a, b) => b.total - a.total);
   }, [insightEntries, kind]);
@@ -433,7 +452,8 @@ function AccountBookAnnualContent() {
     [monthlyRows],
   );
 
-  const averageMonthlyAmount = activeMonthCount > 0 ? total / activeMonthCount : 0;
+  const averageMonthlyAmount =
+    activeMonthCount > 0 ? total / activeMonthCount : 0;
 
   const topMonthRow = useMemo(
     () =>
@@ -445,16 +465,19 @@ function AccountBookAnnualContent() {
   );
 
   const incomeSourceRows = useMemo(() => {
-    const grouped = insightEntries.reduce<Record<string, number>>((acc, entry) => {
-      const key =
-        entry.subCategory?.trim() ||
-        entry.item?.trim() ||
-        entry.merchant?.trim() ||
-        getRepresentativeCategory(entry.category, entry.type) ||
-        "기타 수입";
-      acc[key] = (acc[key] || 0) + entry.amount;
-      return acc;
-    }, {});
+    const grouped = insightEntries.reduce<Record<string, number>>(
+      (acc, entry) => {
+        const key =
+          entry.subCategory?.trim() ||
+          entry.item?.trim() ||
+          entry.merchant?.trim() ||
+          getRepresentativeCategory(entry.category, entry.type) ||
+          "기타 수입";
+        acc[key] = (acc[key] || 0) + entry.amount;
+        return acc;
+      },
+      {},
+    );
 
     return Object.entries(grouped)
       .sort((a, b) => b[1] - a[1])
@@ -467,11 +490,14 @@ function AccountBookAnnualContent() {
   }, [insightEntries, insightTotal]);
 
   const incomeMemberRows = useMemo(() => {
-    const grouped = insightEntries.reduce<Record<string, number>>((acc, entry) => {
-      const key = entry.member?.trim() || "작성자 미상";
-      acc[key] = (acc[key] || 0) + entry.amount;
-      return acc;
-    }, {});
+    const grouped = insightEntries.reduce<Record<string, number>>(
+      (acc, entry) => {
+        const key = entry.member?.trim() || "작성자 미상";
+        acc[key] = (acc[key] || 0) + entry.amount;
+        return acc;
+      },
+      {},
+    );
 
     return Object.entries(grouped)
       .sort((a, b) => b[1] - a[1])
@@ -484,8 +510,7 @@ function AccountBookAnnualContent() {
 
   const latestEntryDate = useMemo(() => {
     if (filteredEntries.length === 0) return null;
-    return [...filteredEntries]
-      .sort((a, b) => b.date.localeCompare(a.date))[0]
+    return [...filteredEntries].sort((a, b) => b.date.localeCompare(a.date))[0]
       ?.date;
   }, [filteredEntries]);
 
@@ -516,7 +541,9 @@ function AccountBookAnnualContent() {
           <StEmpty>{loadError || "연간 데이터를 불러오지 못했습니다."}</StEmpty>
           <StBackButton
             type="button"
-            onClick={() => router.push(buildBackUrl(workspaceId, returnViewMode))}
+            onClick={() =>
+              router.push(buildBackUrl(workspaceId, returnViewMode))
+            }
           >
             {backButtonLabel}
           </StBackButton>
@@ -535,7 +562,9 @@ function AccountBookAnnualContent() {
           </StEmpty>
           <StBackButton
             type="button"
-            onClick={() => router.push(buildBackUrl(workspaceId, returnViewMode))}
+            onClick={() =>
+              router.push(buildBackUrl(workspaceId, returnViewMode))
+            }
           >
             {backButtonLabel}
           </StBackButton>
@@ -560,12 +589,13 @@ function AccountBookAnnualContent() {
           selectedYear={selectedYear}
           kindLabel={kindLabel}
           isAmountHidden={isAmountHidden}
-          onBack={() =>
-            router.push(buildBackUrl(workspace.id, returnViewMode))
-          }
+          onBack={() => router.push(buildBackUrl(workspace.id, returnViewMode))}
           onPrevYear={() => changeYear(-1)}
           onNextYear={() => changeYear(1)}
-          onToggleAmount={() => setIsAmountHidden((prev) => !prev)}
+          onToggleAmount={() => {
+            setIsAmountHidden((prev) => !prev);
+            setSectionShown({});
+          }}
         />
 
         <AnnualSummaryHero
@@ -577,7 +607,7 @@ function AccountBookAnnualContent() {
           topMonthRow={topMonthRow}
           activeMonthCount={activeMonthCount}
           latestEntryDate={latestEntryDate}
-          maskAmount={maskAmount}
+          amount={amountFor("summary")}
         />
 
         {kind === "asset" ? (
@@ -585,7 +615,8 @@ function AccountBookAnnualContent() {
             <AssetBoardSection
               asset={asset}
               currentYear={selectedYear}
-              isAmountHidden={isAmountHidden}
+              isAmountHidden={isSectionHidden("assetBoard")}
+              onToggleAmount={amountFor("assetBoard").onToggle}
               stockYearBuyByAccount={stockYearBuyByAccount}
             />
             <AssetAnnualFlow
@@ -594,12 +625,13 @@ function AccountBookAnnualContent() {
               annualGoal={workspace?.annualSavingGoal || 0}
               isLoading={asset.isLoading}
               year={selectedYear}
-              isAmountHidden={isAmountHidden}
+              isAmountHidden={isSectionHidden("assetFlow")}
+              onToggleAmount={amountFor("assetFlow").onToggle}
             />
           </StInsightGrid>
         ) : null}
 
-        {(
+        {
           <StInsightGrid>
             <AnnualMonthlyFlow
               showPaymentMix={kind === "expense"}
@@ -607,7 +639,7 @@ function AccountBookAnnualContent() {
               selectedMonth={selectedMonth}
               monthlyRows={flowRows}
               maxMonthlyAmount={Math.max(...flowRows.map((row) => row.amount), 0)}
-              maskAmount={maskAmount}
+              amount={amountFor("monthly")}
               onClearCategory={() => setSelectedCategory(null)}
               onClearMonth={() => setSelectedMonth(null)}
               onToggleMonth={(month) =>
@@ -626,7 +658,7 @@ function AccountBookAnnualContent() {
               insightTotal={insightTotal}
               insightCategoryGroups={insightCategoryGroups}
               openAccordions={openAccordions}
-              maskAmount={maskAmount}
+              amountFor={amountFor}
               deduction={{
                 // 월 필터와 상관없이 그해 전체 지출로 계산한다
                 entries: filteredEntries,
@@ -644,7 +676,7 @@ function AccountBookAnnualContent() {
               }}
             />
           </StInsightGrid>
-        )}
+        }
       </StPage>
     </AccountBookLockGate>
   );
