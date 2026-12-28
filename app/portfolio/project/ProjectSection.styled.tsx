@@ -97,7 +97,7 @@ export const StUiKitBanner = styled.a`
 
 export const StProjectSection = styled.section`
   background-color: ${({ theme }) => theme.colors.gray50};
-  padding: 1.9rem 0;
+  padding: clamp(2.5rem, 5vw, 4rem) 0; /* 섹션 사이 숨 쉴 여백 (2026-11 가독성) */
   border-top: 1px solid ${({ theme }) => theme.semantic.border};
   scroll-margin-top: 4.5rem;
 `;
@@ -202,10 +202,17 @@ export const StCoreBadge = styled.span<BadgeProps>`
     `}
 `;
 /* 토이 프로젝트는 한 줄에 하나씩. 줄 안에서 왼쪽 설명 / 오른쪽 미리보기로 나뉜다 */
+/* 데스크톱 두 칸 카드. 펼친 카드는 줄 전체를 쓴다 (ProjectCard $open) */
 export const StProjectList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1.25rem;
+
+  @media (max-width: 1023px) {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
 `;
 
 export const StPhilosophyBox = styled.div`

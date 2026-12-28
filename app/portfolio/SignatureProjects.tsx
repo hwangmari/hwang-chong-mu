@@ -88,7 +88,7 @@ export default function SignatureProjects() {
 
 const StSection = styled.section`
   background: ${({ theme }) => theme.colors.white};
-  padding: 1.9rem 0;
+  padding: clamp(2.5rem, 5vw, 4rem) 0; /* 섹션 사이 숨 쉴 여백 (2026-11 가독성) */
   border-top: 1px solid ${({ theme }) => theme.semantic.border};
 `;
 
@@ -150,22 +150,22 @@ const StBody = styled.div`
 
   h3 {
     margin: 0.2rem 0 0;
-    font-size: 1.02rem;
+    font-size: 1.1rem;
     font-weight: 800;
     color: ${({ theme }) => theme.semantic.text};
     word-break: keep-all;
   }
 
   .period {
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     color: ${({ theme }) => theme.semantic.subText};
     font-variant-numeric: tabular-nums;
   }
 
   .desc {
     margin: 0.35rem 0 0;
-    font-size: 0.85rem;
-    line-height: 1.6;
+    font-size: 0.95rem;
+    line-height: 1.65;
     color: ${({ theme }) => theme.colors.gray600};
     white-space: pre-line;
     word-break: keep-all;
@@ -175,8 +175,8 @@ const StBody = styled.div`
     margin: 0.55rem 0 0;
     padding-left: 1.05rem;
     list-style: disc;
-    font-size: 0.8rem;
-    line-height: 1.6;
+    font-size: 0.9rem;
+    line-height: 1.65;
     color: ${({ theme }) => theme.colors.gray600};
     word-break: keep-all;
   }
@@ -190,7 +190,7 @@ const StCompanyChip = styled.span<{ $colorClass: string }>`
   align-self: flex-start;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: ${({ theme, $colorClass }) => companyInk(theme, $colorClass)};
   background: ${({ theme, $colorClass }) => companyColor(theme, $colorClass)};
@@ -202,7 +202,7 @@ const StMore = styled(Link)`
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 800;
   color: ${({ theme }) => theme.semantic.primary};
 

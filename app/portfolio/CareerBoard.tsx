@@ -3,9 +3,8 @@
 // 경력 섹션. 회사마다 카드 하나이고, 요약과 주요 프로젝트 목록은 처음부터 펼쳐져 있다.
 // 날짜별 변경 이력처럼 긴 목록만 상세 페이지로 넘긴다.
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import styled, { css } from "styled-components";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { experiences } from "@/data/experiences";
 import { displayFont } from "@/lib/fonts";
@@ -60,10 +59,6 @@ export default function CareerBoard() {
             <CompanyCard key={exp.id} experienceId={exp.id} highlighted={activeId === exp.id} />
           ))}
         </StList>
-
-        <StGraphDisclosure>
-          <GraphToggle />
-        </StGraphDisclosure>
       </StInner>
     </StSection>
   );
@@ -107,11 +102,6 @@ function CompanyCard({
               <span className="period">{project.period}</span>
             </div>
             <p className="desc">{project.description}</p>
-            <StStackRow>
-              {project.techStack.map((tech) => (
-                <span key={tech}>{tech}</span>
-              ))}
-            </StStackRow>
           </StProjectRow>
         ))}
       </StProjectList>
@@ -123,25 +113,10 @@ function CompanyCard({
   );
 }
 
-/** 예전 커리어 그래프는 필요할 때만 펼쳐 본다 */
-function GraphToggle() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <StGraphButton type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        커리어 그래프로 보기
-        <StChevron $open={open} aria-hidden="true">
-          <ExpandMoreIcon fontSize="inherit" />
-        </StChevron>
-      </StGraphButton>
-    </>
-  );
-}
-
 const StSection = styled.section`
   position: relative;
   background: ${({ theme }) => theme.colors.gray50};
-  padding: 1.9rem 0;
+  padding: clamp(2.5rem, 5vw, 4rem) 0; /* 섹션 사이 숨 쉴 여백 (2026-11 가독성) */
   scroll-margin-top: ${STICKY_RIBBON_OFFSET};
 `;
 
@@ -159,14 +134,14 @@ const StInner = styled.div`
 const StList = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 1.25rem;
 `;
 
 const StCard = styled.article<{ $highlighted: boolean; $colorClass: string }>`
   background: ${({ theme }) => theme.colors.white};
   border: 1px solid ${({ theme }) => theme.semantic.border};
   border-radius: 1.1rem;
-  padding: 1.15rem 1.25rem 1.25rem;
+  padding: 1.6rem 1.75rem 1.6rem;
   scroll-margin-top: ${STICKY_RIBBON_OFFSET};
   transition:
     border-color 0.2s ease,
@@ -207,13 +182,13 @@ const StHeaderText = styled.div`
   flex: 1;
 
   .role {
-    font-size: 0.85rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: ${({ theme }) => theme.colors.gray600};
   }
 
   .period {
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     color: ${({ theme }) => theme.semantic.subText};
     font-variant-numeric: tabular-nums;
   }
@@ -226,7 +201,7 @@ const StCompanyRow = styled.div`
   gap: 0.5rem;
 
   .company {
-    font-size: 1.2rem;
+    font-size: 1.35rem;
     font-weight: 800;
     color: ${({ theme }) => theme.semantic.text};
   }
@@ -238,7 +213,7 @@ const StChip = styled.span<{ $colorClass: string }>`
   gap: 0.3rem;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.gray600};
   border: 1px solid ${({ theme }) => theme.semantic.border};
@@ -253,25 +228,13 @@ const StChip = styled.span<{ $colorClass: string }>`
   }
 `;
 
-const StChevron = styled.span<{ $open: boolean }>`
-  display: inline-flex;
-  font-size: 1.2rem;
-  color: ${({ theme }) => theme.semantic.subText};
-  transition: transform 0.2s ease;
-  transform: rotate(${({ $open }) => ($open ? "180deg" : "0deg")});
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`;
-
 const StSummary = styled.ul`
   margin: 0.85rem 0 0;
   padding-left: 1.1rem;
   list-style: disc;
   color: ${({ theme }) => theme.colors.gray600};
-  font-size: 0.875rem;
-  line-height: 1.65;
+  font-size: 0.95rem;
+  line-height: 1.7;
   word-break: keep-all;
 
   li + li {
@@ -280,8 +243,8 @@ const StSummary = styled.ul`
 `;
 
 const StProjectList = styled.div`
-  margin-top: 1.1rem;
-  padding-top: 1.1rem;
+  margin-top: 1.4rem;
+  padding-top: 1.4rem;
   border-top: 1px dashed ${({ theme }) => theme.semantic.border};
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -302,20 +265,20 @@ const StProjectRow = styled.div`
   }
 
   strong {
-    font-size: 1rem;
+    font-size: 1.05rem;
     font-weight: 800;
     color: ${({ theme }) => theme.semantic.text};
   }
 
   .period {
-    font-size: 0.78rem;
-    color: ${({ theme }) => theme.colors.gray400};
+    font-size: 0.85rem;
+    color: ${({ theme }) => theme.colors.gray500};
     font-variant-numeric: tabular-nums;
   }
 
   .desc {
     margin: 0.4rem 0 0;
-    font-size: 0.92rem;
+    font-size: 0.95rem;
     line-height: 1.7;
     color: ${({ theme }) => theme.colors.gray700};
     white-space: pre-line;
@@ -323,21 +286,6 @@ const StProjectRow = styled.div`
   }
 `;
 
-const StStackRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.45rem;
-
-  span {
-    padding: 0.12rem 0.5rem;
-    border-radius: 0.4rem;
-    background: ${({ theme }) => theme.colors.gray100};
-    color: ${({ theme }) => theme.colors.gray600};
-    font-size: 0.7rem;
-    font-weight: 600;
-  }
-`;
 
 const StDetailLink = styled(Link)`
   display: inline-flex;
@@ -355,29 +303,6 @@ const StDetailLink = styled(Link)`
   &:hover {
     opacity: 0.85;
   }
-  &:focus-visible {
-    outline: 3px solid ${({ theme }) => theme.colors.amber500};
-    outline-offset: 2px;
-  }
-`;
-
-const StGraphDisclosure = styled.div`
-  margin-top: 1.25rem;
-`;
-
-const StGraphButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.55rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid ${({ theme }) => theme.semantic.border};
-  background: ${({ theme }) => theme.colors.white};
-  color: ${({ theme }) => theme.colors.gray600};
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-
   &:focus-visible {
     outline: 3px solid ${({ theme }) => theme.colors.amber500};
     outline-offset: 2px;

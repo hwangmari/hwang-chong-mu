@@ -4,7 +4,8 @@
 // 처음 한 번 빛줄기가 좌→우로 풀리고, 그 선에서 회사 칸이 피어난다. 그 외 움직임은 없다.
 // 읽기 쉬움이 먼저라 칸은 모두 무채색이고, 회사 색은 왼쪽 6px 띠로만 남긴다.
 // 날짜는 칸 안에 함께 적는다. 따로 있던 연도 눈금 줄은 선이 분리돼 읽기 어려워서 없앴다 (2026-09-14).
-import { useEffect, useRef, useState } from "react";
+// 칸 아래 설명 카드(회사·직무·기간·프로젝트 이름표)는 바로 아래 경력 카드와 겹쳐서 뺐다 (2026-11).
+import { useEffect, useRef } from "react";
 import styled, { css } from "styled-components";
 import { careerSpans, totalCareerMonths } from "./careerFacts";
 import { companyColor } from "./companyColor";
@@ -18,8 +19,6 @@ export const STICKY_RIBBON_OFFSET = "7rem";
 const MIN_SEGMENT_PX = 124;
 /** 폭 계산에 쓰는 기준 캔버스 (theme.layout.maxWidth 안쪽) */
 const CANVAS_PX = 930;
-/** 아래 설명 카드에 이름표로 내보일 프로젝트 수. 나머지는 "외 N개"로 줄인다 */
-const MAX_CHIPS = 3;
 
 /** 각 칸이 데스크톱에서 대략 몇 px을 차지하는지 미리 계산해 둔다 */
 /* 띠 표시 순서: 최신 회사가 왼쪽 */
@@ -56,8 +55,6 @@ export default function CareerRibbon({ variant = "full" }: CareerRibbonProps) {
     setHeroRibbonVisible,
   } = useCareerFocus();
   const wrapperRef = useRef<HTMLElement>(null);
-  const slotRefs = useRef(new Map<string, HTMLDivElement | null>());
-  const [caretX, setCaretX] = useState<number | null>(null);
   const compact = variant === "compact";
 
   // 첫 화면 리본이 화면 밖으로 나갔는지 알려 준다 (위쪽 고정 리본을 띄울 신호)
@@ -77,25 +74,6 @@ export default function CareerRibbon({ variant = "full" }: CareerRibbonProps) {
   const active =
     careerSpans.find((span) => span.id === activeId) ?? careerSpans[careerSpans.length - 1];
   const shown = compact ? careerInView && !heroRibbonVisible : true;
-  const activeKey = active?.id ?? "";
-
-  // 지금 켜진 칸의 한가운데를 재서, 그 아래에 설명 카드로 이어지는 화살표를 놓는다.
-  // 칸 폭은 화면 폭에 따라 달라지므로 계산이 아니라 실제 위치를 잰다.
-  useEffect(() => {
-    if (compact) return;
-    const measure = () => {
-      const el = slotRefs.current.get(activeKey);
-      setCaretX(el ? el.offsetLeft + el.offsetWidth / 2 : null);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (wrapperRef.current) observer.observe(wrapperRef.current);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [compact, activeKey]);
 
   return (
     <StWrapper
@@ -119,9 +97,6 @@ export default function CareerRibbon({ variant = "full" }: CareerRibbonProps) {
             return (
               <StSlot
                 key={span.id}
-                ref={(el) => {
-                  slotRefs.current.set(span.id, el);
-                }}
                 $months={span.months}
                 $delay={HERO_TIMING.ribbonBloom + i * 0.055}
                 $compact={compact}
@@ -160,42 +135,6 @@ export default function CareerRibbon({ variant = "full" }: CareerRibbonProps) {
         </StBar>
       </StBarArea>
 
-      {!compact && active && (
-        <StCaretRail aria-hidden="true">
-          {caretX !== null && (
-            <StCaret
-              data-testid="ribbon-caret"
-              $colorClass={active.colorClass}
-              style={{ left: `${caretX}px` }}
-            />
-          )}
-        </StCaretRail>
-      )}
-
-      {!compact && active && (
-        <StCallout $colorClass={active.colorClass}>
-          <StCalloutHead>
-            <strong>{active.company}</strong>
-            <span className="role">{active.role}</span>
-          </StCalloutHead>
-
-          {active.projectTitles.length > 0 && (
-            <StChipRow data-testid="ribbon-chips">
-              {active.projectTitles.slice(0, MAX_CHIPS).map((title) => (
-                <StChip key={title}>{title}</StChip>
-              ))}
-              {active.projectTitles.length > MAX_CHIPS && (
-                <StChipMore>외 {active.projectTitles.length - MAX_CHIPS}개</StChipMore>
-              )}
-            </StChipRow>
-          )}
-
-          <StCalloutMeta>
-            <span className="range">{active.rangeLabel}</span>
-            <span className="tenure">{active.tenureLabel}</span>
-          </StCalloutMeta>
-        </StCallout>
-      )}
     </StWrapper>
   );
 }
@@ -418,139 +357,3 @@ const StBrandStripe = styled.span<{ $colorClass: string; $compact: boolean }>`
   }
 `;
 
-/* 켜진 칸과 아래 설명 카드를 잇는 화살표가 사는 줄 */
-const StCaretRail = styled.div`
-  position: relative;
-  height: 8px;
-  margin-top: -0.15rem;
-  pointer-events: none;
-`;
-
-const StCaret = styled.span<{ $colorClass: string }>`
-  position: absolute;
-  bottom: 0;
-  width: 0;
-  height: 0;
-  margin-left: -7px;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 8px solid ${({ theme, $colorClass }) => companyColor(theme, $colorClass)};
-  transition:
-    left 0.15s ease,
-    border-bottom-color 0.15s ease;
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`;
-
-const StCallout = styled.div<{ $colorClass: string }>`
-  /* 좁은 화면: 회사·기간이 첫 줄, 프로젝트 이름표가 둘째 줄 */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem 0.9rem;
-  padding: 0.7rem 0.9rem;
-
-  /* 데스크톱: 회사 | 프로젝트 이름표 | 기간을 한 줄 세 칸으로 고정한다 */
-  @media (min-width: 1024px) {
-    display: grid;
-    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content;
-    column-gap: 1rem;
-    row-gap: 0;
-  }
-
-  border-radius: 0.75rem;
-  border: 1px solid ${({ theme }) => theme.semantic.border};
-  border-top: 3px solid ${({ theme, $colorClass }) => companyColor(theme, $colorClass)};
-  background: ${({ theme }) => theme.colors.white};
-  transition: border-top-color 0.15s ease;
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`;
-
-const StCalloutHead = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-  flex: 0 1 auto;
-
-  strong {
-    font-size: 0.95rem;
-    color: ${({ theme }) => theme.semantic.text};
-  }
-
-  .role {
-    font-size: 0.78rem;
-    line-height: 1.4;
-    color: ${({ theme }) => theme.colors.gray600};
-    word-break: keep-all;
-  }
-
-  @media ${({ theme }) => theme.media.mobile} {
-    .role {
-      display: none;
-    }
-  }
-`;
-
-const StChipRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-  flex: 1 1 auto;
-  min-width: 0;
-
-  /* 좁은 화면에서는 이름표가 한 줄을 통째로 쓰며 두 번째 줄로 내려간다 */
-  @media (max-width: 1023px) {
-    flex: 1 1 100%;
-    order: 3;
-  }
-`;
-
-const StChip = styled.span`
-  padding: 0.16rem 0.55rem;
-  border-radius: 999px;
-  border: 1px solid ${({ theme }) => theme.semantic.border};
-  background: ${({ theme }) => theme.colors.gray50};
-  color: ${({ theme }) => theme.colors.gray600};
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.45;
-  word-break: keep-all;
-`;
-
-const StChipMore = styled.span`
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: ${({ theme }) => theme.semantic.subText};
-`;
-
-const StCalloutMeta = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.05rem;
-  flex: 0 0 auto;
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-
-  @media (min-width: 1024px) {
-    margin-left: 0;
-  }
-
-  .range {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: ${({ theme }) => theme.semantic.text};
-  }
-
-  .tenure {
-    font-size: 0.72rem;
-    color: ${({ theme }) => theme.semantic.subText};
-  }
-`;

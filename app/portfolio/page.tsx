@@ -7,6 +7,8 @@ import CareerBoard from "./CareerBoard";
 import CareerRibbon from "./CareerRibbon";
 import SignatureProjects from "./SignatureProjects";
 import SkillsSection from "./SkillsSection";
+import AiWorkflowSection from "./AiWorkflowSection";
+import GrowthPlanSection from "./GrowthPlanSection";
 import ProjectSection from "./project/ProjectSection";
 import PortfolioOutro from "./PortfolioOutro";
 import { CareerFocusProvider } from "./CareerFocusContext";
@@ -45,10 +47,16 @@ export default function PortfolioPage() {
         {/* 5. 일하는 방식과 기술 */}
         <SkillsSection />
 
-        {/* 6. 토이 프로젝트 */}
+        {/* 6. AI 에이전트와 일하는 방식 (2026-11) */}
+        <AiWorkflowSection />
+
+        {/* 7. 다음 단계로 가려고 하는 일 — 할 일 목록 (2026-11) */}
+        <GrowthPlanSection />
+
+        {/* 8. 토이 프로젝트 */}
         <ProjectSection />
 
-        {/* 7. 학력 · 연락처 */}
+        {/* 9. 학력 · 연락처 */}
         <PortfolioOutro />
       </StContainer>
     </CareerFocusProvider>
