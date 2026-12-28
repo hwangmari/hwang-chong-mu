@@ -6,17 +6,14 @@ import styled from "styled-components";
 import HomeDashboard from "@/components/home/HomeDashboard";
 import { useAuth } from "@/hooks/useAuth";
 import { SkeletonBlock } from "@/components/common/Skeleton";
-import { useMarkChromeHidden } from "@/components/common/useChromeHidden";
-import OfficeView, { type OfficeMode } from "@/app/office/OfficeView";
 
-// 보기 모드: 요약(카드) 또는 황총무 오피스(픽셀·동숲). 오피스를 고르면 헤더까지 빠진 전체 화면으로 바뀌고,
-// 오피스에서 연 도구의 뒤로 가기(?from=my)가 다시 이 화면 → 기억해 둔 오피스로 돌아온다.
-type MyView = "summary" | OfficeMode;
+// 보기 모드: 요약(판) 또는 마이룸(연동한 서비스가 가구로 놓인 네모 블록 방).
+// 고른 모드는 브라우저에 기억해 두어, 가구에서 연 도구의 뒤로 가기(?from=my)가 다시 마이룸으로 돌아온다.
+type MyView = "summary" | "room";
 const VIEW_KEY = "my.view";
 const VIEWS: { id: MyView; label: string }[] = [
   { id: "summary", label: "📋 요약" },
-  { id: "pixel", label: "👾 픽셀 오피스" },
-  { id: "animal", label: "🍃 동숲 오피스" },
+  { id: "room", label: "🧱 마이룸" },
 ];
 
 // 내 서비스 요약 전용 페이지 — 홈에서 분리해 PC에서는 넓은 레이아웃으로 관리한다.
@@ -24,15 +21,14 @@ export default function MyDashboardPage() {
   const router = useRouter();
   const { user, loading, logout } = useAuth();
   const [view, setView] = useState<MyView>("summary");
-  const inOffice = view !== "summary";
-  useMarkChromeHidden(inOffice);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY);
       // 저장해 둔 보기 모드는 브라우저에만 있어서 화면이 뜬 뒤 한 번 읽는다
+      // 예전에 고른 픽셀·동숲 오피스(2026-11 에 마이룸으로 바뀜)도 마이룸으로 연다
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved === "pixel" || saved === "animal") setView(saved);
+      if (saved === "room" || saved === "pixel" || saved === "animal") setView("room");
     } catch {}
   }, []);
   const chooseView = (v: MyView) => {
@@ -42,15 +38,12 @@ export default function MyDashboardPage() {
     } catch {}
   };
 
-  if (inOffice) {
+  // 마이룸은 화면 전체를 쓴다 — 머리말·보기 모드 줄 없이 방만 띄우고, 방 안의 '요약으로'로 돌아온다
+  if (view === "room") {
     return (
-      <OfficeView
-        full
-        onFullChange={(f) => !f && chooseView("summary")}
-        mode={view}
-        onModeChange={chooseView}
-        hrefSuffix="?from=my"
-      />
+      <StMain>
+        <HomeDashboard wide view="room" onExitRoom={() => chooseView("summary")} />
+      </StMain>
     );
   }
 
@@ -102,7 +95,7 @@ export default function MyDashboardPage() {
             {v.label}
           </StViewOption>
         ))}
-        <StViewHint>오피스를 고르면 화면 전체가 사무실로 바뀌어요</StViewHint>
+        <StViewHint>마이룸은 화면 가득 열려요. 연동한 서비스가 가구로 놓여요</StViewHint>
       </StViewRow>
       <HomeDashboard wide />
     </StMain>
@@ -186,7 +179,7 @@ const StPageDesc = styled.p`
   color: ${({ theme }) => theme.semantic.subText};
 `;
 
-/* 보기 모드 고르기 — 셋 중 하나라 세그먼트 */
+/* 보기 모드 고르기 — 둘 중 하나라 세그먼트 */
 const StViewRow = styled.div`
   display: flex;
   flex-wrap: wrap;

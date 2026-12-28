@@ -8,6 +8,8 @@ import { ko } from "date-fns/locale";
 import MonthCalendar, {
   type MonthCalendarEvent,
 } from "@/components/common/MonthCalendar";
+import { SkeletonBlock } from "@/components/common/Skeleton";
+import type { Insight } from "@/components/home/insights";
 import {
   ROOM_SERVICE_META,
   ROOM_SERVICES,
@@ -207,6 +209,57 @@ export function WidgetShell({
       </StRowBody>
       <StRowOpen>열기 →</StRowOpen>
     </StServiceRow>
+  );
+}
+
+// ── ⓪ 나만의 소식: 내 기록을 지난주·지난달의 나와 견준 한 줄 소식 ──
+// 계산은 insights.ts가 하고, 여기는 받은 소식을 급한 순서 그대로 그린다.
+// 한눈에 읽히도록 줄마다 똑같이 반복되던 것(열기 글자·아이콘 타일·머리말 설명)은 두지 않는다.
+// 줄 전체가 그 서비스로 가는 링크다.
+export function InsightBoard({
+  insights,
+  loading,
+  note,
+}: {
+  insights: Insight[];
+  loading: boolean;
+  // 로그인 전 예시 화면의 "예시 화면" 표시에만 쓴다
+  note?: string;
+}) {
+  return (
+    <StBoard>
+      <StBoardHead>
+        <StBoardTitleWrap>
+          <StBoardTitle>💡 나만의 소식</StBoardTitle>
+        </StBoardTitleWrap>
+        {note ? <StBoardNote>{note}</StBoardNote> : null}
+      </StBoardHead>
+      <StServiceList aria-busy={loading}>
+        {loading ? (
+          // 소식이 도착해도 화면이 튀지 않게 두 줄 자리를 잡아 둔다
+          [0, 1].map((index) => (
+            <StInsightSkeleton key={index}>
+              <SkeletonBlock width="1.2rem" height="1.2rem" radius="0.4rem" />
+              <SkeletonBlock width="70%" height="0.95rem" radius="0.4rem" />
+              <SkeletonBlock width="55%" height="0.85rem" radius="0.4rem" />
+            </StInsightSkeleton>
+          ))
+        ) : insights.length === 0 ? (
+          <StInsightEmpty>
+            아직 눈에 띄는 변화가 없어요. 기록이 쌓이면 지난주·지난달과 견줘
+            알려 드릴게요.
+          </StInsightEmpty>
+        ) : (
+          insights.map((insight) => (
+            <StInsightRow key={insight.id} href={insight.href}>
+              <StInsightIcon aria-hidden="true">{insight.icon}</StInsightIcon>
+              <StInsightText>{insight.text}</StInsightText>
+              <StInsightDetail>{insight.detail ?? ""}</StInsightDetail>
+            </StInsightRow>
+          ))
+        )}
+      </StServiceList>
+    </StBoard>
   );
 }
 
@@ -966,6 +1019,101 @@ export const StServiceRow = styled(Link)`
     gap: 0.6rem 1rem;
     padding: 0.7rem 1rem;
   }
+`;
+
+// ── ⓪ 나만의 소식 줄: 아이콘 · 소식 · 근거가 한 줄 (서비스 현황과 같은 판·같은 구분선) ──
+// 소식 칸 폭을 고정해 근거가 줄마다 같은 자리에서 시작한다.
+// 900px 아래에서는 근거 칸이 220px 안팎으로 눌려 두 줄이 되므로, 근거를 소식 아래로 내린다.
+const insightRowLayout = `
+  display: grid;
+  grid-template-columns: 1.4rem 28rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+  padding: 0.7rem 1rem;
+`;
+
+const insightRowNarrow = `
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+`;
+
+export const StInsightIcon = styled.span`
+  font-size: 1.05rem;
+  line-height: 1.4;
+  text-align: center;
+`;
+
+export const StInsightText = styled.strong`
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: ${({ theme }) => theme.semantic.text};
+  word-break: keep-all;
+`;
+
+export const StInsightDetail = styled.span`
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: ${({ theme }) => theme.semantic.subText};
+  word-break: keep-all;
+
+  @media (max-width: 899px) {
+    grid-column: 2;
+  }
+`;
+
+export const StInsightRow = styled(Link)`
+  ${insightRowLayout}
+  text-decoration: none;
+  transition: background 0.15s;
+
+  @media (max-width: 899px) {
+    ${insightRowNarrow}
+  }
+
+  & + & {
+    border-top: 1px solid ${({ theme }) => theme.colors.gray100};
+  }
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.gray50};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.semantic.primary};
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+export const StInsightSkeleton = styled.div`
+  ${insightRowLayout}
+  align-items: center;
+
+  @media (max-width: 899px) {
+    ${insightRowNarrow}
+
+    > :last-child {
+      grid-column: 2;
+    }
+  }
+
+  & + & {
+    border-top: 1px solid ${({ theme }) => theme.colors.gray100};
+  }
+`;
+
+export const StInsightEmpty = styled.p`
+  padding: 1rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: ${({ theme }) => theme.semantic.subText};
+  word-break: keep-all;
 `;
 
 // ── 약속·정산방 리스트 ──

@@ -1,7 +1,7 @@
 // 통합 홈 대시보드 위젯용 요약 데이터 서비스.
 // 컴포넌트에서 supabase를 직접 부르지 않도록(no-restricted-imports) 데이터 접근을 이곳에 모은다.
 // 가계부·운동은 각 서비스 repository를 재사용하므로 여기서는 habit·diet만 다룬다.
-import { format, subDays } from "date-fns";
+import { differenceInCalendarDays, format, parseISO, subDays } from "date-fns";
 import { supabase } from "@/lib/supabase";
 
 const DAY_FORMAT = "yyyy-MM-dd";
@@ -15,6 +15,10 @@ export type HabitTodaySummary = {
   monthDone: number;
   // 이번 달 체크할 수 있었던 항목 수 = 항목 수 × 오늘까지 지난 날수
   monthPossible: number;
+  // 어제까지의 7일 동안 체크한 항목 수 (오늘은 아직 체크 중이라 뺀다)
+  recent7Done: number;
+  // 그 앞 7일 동안 체크한 항목 수
+  prev7Done: number;
 };
 
 // 습관: 오늘 완료 항목 수 / 전체 항목 수 + 연속 달성일. 항목이 없으면 null. 쿼리 에러는 throw.
@@ -77,12 +81,23 @@ export async function fetchHabitTodaySummary(
     monthDone += perDay.get(key)?.size ?? 0;
   }
 
+  // 최근 7일(어제까지)과 그 앞 7일 — "나만의 소식"이 달성률 변화를 말할 때 쓴다.
+  const doneBetween = (fromDaysAgo: number, toDaysAgo: number) => {
+    let count = 0;
+    for (let ago = fromDaysAgo; ago <= toDaysAgo; ago += 1) {
+      count += perDay.get(format(subDays(now, ago), DAY_FORMAT))?.size ?? 0;
+    }
+    return count;
+  };
+
   return {
     done,
     total,
     streak,
     monthDone,
     monthPossible: total * daysElapsed,
+    recent7Done: doneBetween(1, 7),
+    prev7Done: doneBetween(8, 14),
   };
 }
 
@@ -94,6 +109,10 @@ export type DietProgressSummary = {
   // 목표 체중까지 남은 kg(양수). 목표 없음/이미 도달이면 null. (절대 체중은 노출하지 않음)
   remainingToTarget: number | null;
   latestDate: string;
+  // 최근 기록 − 일주일쯤 전 기록(kg). 음수=줄었다. 견줄 기록이 없으면 null. (변화량만, 절대 체중 아님)
+  weekDeltaKg: number | null;
+  // 그 두 기록 사이의 날수(7~14). 견줄 기록이 없으면 null
+  weekDeltaDays: number | null;
 };
 
 // 다이어트: 절대 체중 대신 "감량 정도"를 보여준다. 기록이 없으면 null. 쿼리 에러는 throw.
@@ -144,11 +163,24 @@ export async function fetchDietProgressSummary(
     remainingToTarget = latest.weight - target;
   }
 
+  // 일주일쯤 전 기록: 최근 기록보다 7~14일 앞선 것 중 가장 가까운 날
+  // (parseISO는 날짜를 이 기기 시간대의 자정으로 읽어, 해외에서도 하루가 밀리지 않는다)
+  const latestDay = parseISO(latest.date);
+  const weekAgo = format(subDays(latestDay, 7), DAY_FORMAT);
+  const twoWeeksAgo = format(subDays(latestDay, 14), DAY_FORMAT);
+  const earlier = [...weighed]
+    .reverse()
+    .find((entry) => entry.date <= weekAgo && entry.date >= twoWeeksAgo);
+
   return {
     lostKg,
     hasProgress: weighed.length >= 2,
     remainingToTarget,
     latestDate: latest.date,
+    weekDeltaKg: earlier ? latest.weight - earlier.weight : null,
+    weekDeltaDays: earlier
+      ? differenceInCalendarDays(latestDay, parseISO(earlier.date))
+      : null,
   };
 }
 

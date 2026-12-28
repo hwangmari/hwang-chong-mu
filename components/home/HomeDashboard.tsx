@@ -15,6 +15,7 @@ import {
   startOfWeek,
   endOfWeek,
   getDaysInMonth,
+  subMonths,
 } from "date-fns";
 import { ko } from "date-fns/locale";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,6 +36,7 @@ import {
   fetchActivityRecords,
 } from "@/app/workout/repository";
 import { weeklyWorkoutDays, weeklyRunDistance } from "@/app/workout/helpers";
+import { GYM_BODY_PART_LABEL } from "@/app/workout/types";
 import {
   fetchHabitTodaySummary,
   fetchDietProgressSummary,
@@ -63,9 +65,25 @@ import QuickActionModal, {
   type QuickService,
 } from "@/components/home/QuickActionModal";
 import GuestDashboardPreview from "@/components/home/GuestDashboardPreview";
+import MyRoomBoard, {
+  SAMPLE_FURNITURE,
+  type RoomFurniture,
+} from "@/components/home/myroom/MyRoomBoard";
+import type { ServiceId } from "@/lib/services";
+import {
+  accountBookInsights,
+  dietInsights,
+  habitInsights,
+  overtimeInsights,
+  pickInsights,
+  scheduleInsights,
+  workoutInsights,
+  type Insight,
+} from "@/components/home/insights";
 import {
   CalendarBoard,
   GaugeRing,
+  InsightBoard,
   RoomBoard,
   WidgetShell,
   formatDday,
@@ -90,7 +108,7 @@ import {
 // 통합 홈 대시보드: 로그인 사용자의 연결된 서비스 요약을 한 화면에 모은다.
 // - 비로그인: 로그인 유도 카드 하나 (홈은 정상 동작)
 // - 로그인/미연결: 계정 연결 유도 카드
-// - 로그인/연결됨: ① 이번 달 게이지 띠 → ② 이번 달 달력 + 다가오는 일정 → ③ 서비스 현황 → ④ 내 방
+// - 로그인/연결됨: ⓪ 나만의 소식(지난주·지난달의 나와 견준 변화) → ① 이번 달 게이지 띠 → ② 이번 달 달력 + 다가오는 일정 → ③ 서비스 현황 → ④ 내 방
 // 서비스별 조회는 대시보드에서 서비스당 딱 한 번만 돌고, 그 결과를 게이지·달력·현황이 나눠 쓴다.
 // 업무 캘린더(schedule)는 서버 세션(hws-session)이 있을 때만 수치를 그리고, 없으면 안내 한 줄만 둔다.
 // 야근 계산기(overtime)는 연결(link)이 아니라 "내 방"이라, 가장 최근에 등록한 방 하나를 요약한다.
@@ -121,6 +139,12 @@ type ServiceSummary = {
   calendarDates: string[];
   // 제목까지 함께 보여 주는 서비스(업무·야근)가 쓰는 항목 목록.
   calendarItems?: DatedItem[];
+  // "나만의 소식"에 올릴 후보. 같은 조회 결과로 계산만 더 한다(추가 조회 없음).
+  insights?: Insight[];
+  // 오늘 등록한 것 — 마이룸의 "오늘 한 일"에 한 줄씩 올린다 (같은 조회 결과로 계산만 더 한다)
+  today?: string[];
+  // 마이룸에 흔적으로 남길 숫자 (운동: 이번 주 운동한 날 · 습관: 연속 달성 일수 · 가계부: 이번 달 쓴 날)
+  trace?: number;
 };
 
 type ServiceState = { status: WidgetStatus; data: ServiceSummary | null };
@@ -263,6 +287,23 @@ async function loadAccountBook(
     },
     gauge,
     calendarDates: [],
+    // 이번 달에 지출을 하나라도 적은 날 수 (미리 적어 둔 앞날은 세지 않는다)
+    trace: new Set(
+      expenses
+        .filter((entry) => entry.date.startsWith(monthPrefix) && entry.date <= today)
+        .map((entry) => entry.date),
+    ).size,
+    insights: accountBookInsights({
+      // 예산 바와 같은 기준의 소비지출만 넘긴다(저축·고정비 제외)
+      entries: expenses.filter(
+        (entry) =>
+          !isSavingsCategory(entry.category) &&
+          !isFixedExpenseCategory(entry.category),
+      ),
+      budget,
+      today: new Date(),
+      href: withFromMy(SERVICE_META["account-book"].href(resourceRef)),
+    }),
   };
 }
 
@@ -310,6 +351,21 @@ async function loadWorkout(
   ).sort();
 
   const now = new Date();
+  // 오늘 한 운동: 러닝은 거리, 웨이트는 부위, 그 밖은 종목 이름
+  const todayKey = format(now, DAY_FORMAT);
+  const today = [
+    ...running
+      .filter((record) => record.date === todayKey)
+      .map((record) => `🏃 러닝 ${Math.round(record.distanceKm * 10) / 10}km`),
+    ...gym
+      .filter((record) => record.date === todayKey)
+      .map((record) =>
+        record.bodyPart ? `🏋️ 웨이트 · ${GYM_BODY_PART_LABEL[record.bodyPart]}` : "🏋️ 웨이트",
+      ),
+    ...activity
+      .filter((record) => record.date === todayKey)
+      .map((record) => `🤸 ${record.activityName}`),
+  ];
   const monthPrefix = format(now, "yyyy-MM");
   const monthDays = workoutDays.filter((date) =>
     date.startsWith(monthPrefix),
@@ -329,6 +385,13 @@ async function loadWorkout(
       href: withFromMy("/workout"),
     },
     calendarDates: workoutDays,
+    today,
+    trace: days,
+    insights: workoutInsights({
+      dates: workoutDays,
+      today: now,
+      href: withFromMy("/workout"),
+    }),
   };
 }
 
@@ -370,6 +433,14 @@ async function loadHabit(
           }
         : null,
     calendarDates: [],
+    today: done > 0 ? [`🌱 습관 ${done}/${total}개 완료`] : [],
+    trace: streak,
+    insights: habitInsights({
+      total,
+      recent7Done: summary.recent7Done,
+      prev7Done: summary.prev7Done,
+      href: withFromMy(`/habit/${goalId}`),
+    }),
   };
 }
 
@@ -402,7 +473,19 @@ async function loadDiet(
     sub = `${summary.latestDate === today ? "오늘" : summary.latestDate} 기록`;
   }
 
-  return { view: { main, sub }, gauge: null, calendarDates: [] };
+  return {
+    view: { main, sub },
+    gauge: null,
+    calendarDates: [],
+    today: summary.latestDate === format(new Date(), DAY_FORMAT) ? ["⚖️ 체중 기록"] : [],
+    insights: dietInsights({
+      latestDate: summary.latestDate,
+      weekDeltaKg: summary.weekDeltaKg,
+      weekDeltaDays: summary.weekDeltaDays,
+      today: new Date(),
+      href: withFromMy(`/diet/${goalId}`),
+    }),
+  };
 }
 
 // 5. 업무 캘린더: 오늘 할 일 + 이번 주 완료율. 달력에는 마감일에 할 일 제목을 찍는다.
@@ -512,6 +595,11 @@ async function loadSchedule(
       // 이미 끝낸 할 일은 달력에만 남기고 "다가오는 일정"에는 올리지 않는다
       upcoming: !task.isCompleted,
     })),
+    insights: scheduleInsights({
+      tasks,
+      today: now,
+      href: withFromMy(boardHref),
+    }),
   };
 }
 
@@ -532,10 +620,29 @@ async function loadOvertime(roomRef: string): Promise<ServiceSummary | null> {
 
   const now = new Date();
   const monthPrefix = format(now, "yyyy-MM");
-  const monthRecords = mergeRecordsByDate(records).filter((record) =>
+  const merged = mergeRecordsByDate(records);
+  const monthRecords = merged.filter((record) =>
     record.date.startsWith(monthPrefix),
   );
   const href = withFromMy("/overtime");
+  const rule = OVERTIME_RULES[readOvertimeRuleId()];
+
+  // 지난달 같은 날짜까지의 누적 — "나만의 소식"이 이번 달과 견줄 때 쓴다
+  const lastMonthPrefix = format(subMonths(now, 1), "yyyy-MM");
+  const lastMonthSameDay = merged.filter(
+    (record) =>
+      record.date.startsWith(lastMonthPrefix) &&
+      Number(record.date.slice(8, 10)) <= now.getDate(),
+  );
+  const insightsFor = (thisMonthMinutes: number) =>
+    overtimeInsights({
+      thisMonthMinutes,
+      lastMonthSameDayMinutes: buildOvertimeSummary(lastMonthSameDay, rule)
+        .totalRawMinutes,
+      today: now,
+      href,
+      icon: SERVICE_META.overtime.icon,
+    });
 
   if (monthRecords.length === 0) {
     return {
@@ -545,10 +652,10 @@ async function loadOvertime(roomRef: string): Promise<ServiceSummary | null> {
       },
       gauge: null,
       calendarDates: [],
+      insights: insightsFor(0),
     };
   }
 
-  const rule = OVERTIME_RULES[readOvertimeRuleId()];
   const summary = buildOvertimeSummary(monthRecords, rule);
   const totalMinutes = summary.totalRawMinutes;
 
@@ -601,6 +708,7 @@ async function loadOvertime(roomRef: string): Promise<ServiceSummary | null> {
       // 야근은 이미 지난 기록이라 "다가오는 일정"에는 올리지 않는다
       upcoming: false,
     })),
+    insights: insightsFor(totalMinutes),
   };
 }
 
@@ -616,7 +724,17 @@ const SERVICE_LOADERS: Record<
 };
 
 // wide: 전용 페이지(/my)에서 PC 화면을 넓게 쓰는 레이아웃 (기본은 홈용 540~600px 폭)
-export default function HomeDashboard({ wide = false }: { wide?: boolean }) {
+export default function HomeDashboard({
+  wide = false,
+  view = "summary",
+  onExitRoom,
+}: {
+  wide?: boolean;
+  /** summary = 판으로 보는 요약, room = 연동한 서비스가 가구로 놓인 마이룸 */
+  view?: "summary" | "room";
+  /** 마이룸(전체 화면)에서 '요약으로'를 눌렀을 때 */
+  onExitRoom?: () => void;
+}) {
   const { user, loading } = useAuth();
   const [links, setLinks] = useState<LinkRow[] | null>(null);
   const [rooms, setRooms] = useState<RoomRow[]>([]);
@@ -871,6 +989,55 @@ export default function HomeDashboard({ wide = false }: { wide?: boolean }) {
     return rows;
   }, [supportedLinks, overtimeRoomId]);
 
+  // 마이룸 가구: 연결된 서비스(+야근 방) 하나당 가구 하나, 그리고 등록한 방이 있는 서비스마다 하나.
+  // 소식 글은 현황 줄이 쓰는 요약을 그대로 가져온다(추가 조회 없음).
+  const roomFurniture = useMemo<RoomFurniture[]>(() => {
+    const items: RoomFurniture[] = serviceRows.map((row) => {
+      const state = summaries[row.key];
+      const status = state?.status ?? "loading";
+      // 이동 없이 바로 기록할 수 있는 서비스: 요약 줄의 우클릭 '빠른 등록'과 같은 창을 연다
+      const quick: LinkRow | null = !(row.key in QUICK_ACTION_META)
+        ? null
+        : (row.link ??
+          (overtimeRoomId
+            ? { service: "overtime", resourceRef: { roomId: overtimeRoomId }, label: "" }
+            : null));
+      return {
+        key: row.key as ServiceId,
+        href: row.href,
+        quickLabel: quick ? QUICK_ACTION_META[row.key as QuickService].label : undefined,
+        onQuick: quick ? () => setQuickModal(quick) : undefined,
+        loading: status === "loading",
+        main:
+          state?.data?.view.main ??
+          (status === "empty"
+            ? "아직 기록이 없어요"
+            : status === "error"
+              ? "소식을 불러오지 못했어요"
+              : undefined),
+        sub: state?.data?.view.sub,
+        today: state?.data?.today,
+        trace: state?.data?.trace,
+      };
+    });
+    const placed = new Set<string>(items.map((item) => item.key));
+    const latestFirst = [...rooms].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+    for (const room of latestFirst) {
+      if (placed.has(room.service)) continue;
+      placed.add(room.service);
+      const count = rooms.filter((r) => r.service === room.service).length;
+      items.push({
+        key: room.service,
+        href: withFromMy(ROOM_SERVICE_META[room.service].href(room.roomId)),
+        main: `등록한 방 ${count}개`,
+        sub: room.label ? `가장 최근 방: ${room.label}` : undefined,
+      });
+    }
+    return items;
+  }, [serviceRows, summaries, rooms, overtimeRoomId]);
+
   // 게이지 띠: 달 단위 목표가 있는 서비스만, 최대 6칸(넘치면 아래 줄로 접힌다)
   const gauges = useMemo(
     () =>
@@ -879,6 +1046,19 @@ export default function HomeDashboard({ wide = false }: { wide?: boolean }) {
         .filter((gauge): gauge is GaugeItem => Boolean(gauge))
         .slice(0, 6),
     [serviceRows, summaries],
+  );
+
+  // 나만의 소식: 서비스별 후보를 모아 급한 순서로 최대 4개
+  const insights = useMemo(
+    () =>
+      pickInsights(
+        serviceRows.flatMap((row) => summaries[row.key]?.data?.insights ?? []),
+      ),
+    [serviceRows, summaries],
+  );
+  // 서비스가 모두 도착할 때까지 자리만 잡아 둔다 — 하나씩 도착할 때마다 줄이 늘고 순서가 바뀌면 화면이 튄다
+  const insightsPending = serviceRows.some(
+    (row) => (summaries[row.key]?.status ?? "loading") === "loading",
   );
 
   // 게이지가 될 수 있는 서비스가 아직 로딩 중이면 자리만 잡아 둔다(화면 튐 방지)
@@ -1018,6 +1198,11 @@ export default function HomeDashboard({ wide = false }: { wide?: boolean }) {
 
   // 비로그인: 로그인하면 뭐가 보이는지 서비스별 예시 미리보기
   if (!user) {
+    if (view === "room") {
+      return (
+<MyRoomBoard items={SAMPLE_FURNITURE} note="예시 화면" onExit={onExitRoom} />
+      );
+    }
     return <GuestDashboardPreview wide={wide} />;
   }
 
@@ -1032,6 +1217,26 @@ export default function HomeDashboard({ wide = false }: { wide?: boolean }) {
           <SkeletonCard height="12rem" lines={3} />
         </StBoard>
       </StSection>
+    );
+  }
+
+  if (view === "room") {
+    return (
+      <>
+        <MyRoomBoard
+          items={roomFurniture}
+          connectHref={withFromMy("/account")}
+          onExit={onExitRoom}
+        />
+        {quickModal ? (
+          <QuickActionModal
+            service={quickModal.service as QuickService}
+            resourceRef={quickModal.resourceRef}
+            onClose={() => setQuickModal(null)}
+            onSaved={() => setRefreshKey((key) => key + 1)}
+          />
+        ) : null}
+      </>
     );
   }
 
@@ -1063,6 +1268,14 @@ export default function HomeDashboard({ wide = false }: { wide?: boolean }) {
 
   return (
     <StSection $wide={wide}>
+      {/* ⓪ 나만의 소식 — 내 기록을 지난주·지난달의 나와 견준 변화 */}
+      {serviceRows.length > 0 ? (
+        <InsightBoard
+          insights={insights}
+          loading={insightsPending}
+        />
+      ) : null}
+
       {/* ① 이번 달 게이지 띠 — 달 단위 목표가 있는 서비스만 */}
       {gauges.length > 0 || gaugePending > 0 ? (
         <StBoard>
