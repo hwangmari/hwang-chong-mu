@@ -58,6 +58,8 @@ type GiftEntryFormProps = {
   onChange: (patch: Partial<FormState>) => void;
   onSubmit: () => void;
   onCancel: () => void;
+  /** 새 기록인데도 닫는 버튼이 필요할 때(창으로 띄운 경우) 그 버튼 글자 */
+  cancelLabel?: string;
 };
 
 export default function GiftEntryForm({
@@ -68,6 +70,7 @@ export default function GiftEntryForm({
   onChange,
   onSubmit,
   onCancel,
+  cancelLabel,
 }: GiftEntryFormProps) {
   return (
     <StCard id="gift-log-form">
@@ -205,9 +208,9 @@ export default function GiftEntryForm({
       {error ? <StError>{error}</StError> : null}
 
       <StActions>
-        {form.id ? (
+        {form.id || cancelLabel ? (
           <Button color="light" variant="fill" size="medium" onClick={onCancel}>
-            취소
+            {cancelLabel ?? "취소"}
           </Button>
         ) : null}
         <Button

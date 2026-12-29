@@ -1198,11 +1198,28 @@ export const StModalBox = styled.div`
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
   border-radius: 1.25rem;
+  /* 안내 줄과 카드 사이 모서리로 뒤 배경이 비치지 않게 상자도 카드와 같은 바탕색 */
+  background: ${({ theme }) => theme.colors.white};
   box-shadow: 0 18px 40px -12px rgba(23, 43, 77, 0.45);
 
   /* 안쪽 카드 테두리·아래 여백은 모달 상자에 맡긴다 */
   > div {
     border: none;
     margin-bottom: 0;
+  }
+`;
+
+/* 수정 창 맨 위 한 줄 안내 — 아래 카드와 같은 흰 바탕으로 이어 붙는다 */
+export const StModalNotice = styled.p`
+  margin: 0;
+  padding: 1rem 1.25rem 0;
+  background: ${({ theme }) => theme.colors.white};
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: ${({ theme }) => theme.semantic.subText};
+
+  strong {
+    color: ${({ theme }) => theme.semantic.text};
+    font-weight: 700;
   }
 `;

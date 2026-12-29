@@ -19,6 +19,7 @@ import {
 } from "./repository";
 import { useAccountBookStore } from "./hooks/useAccountBookStore";
 import { useAccountBookActions } from "./hooks/useAccountBookActions";
+import { useGiftLogLink } from "./hooks/useGiftLogLink";
 import { ViewMode } from "./types";
 
 const SETTINGS_ACCESS_KEY = "hwang-account-book-settings-access";
@@ -58,6 +59,7 @@ function AccountBookPageContent() {
     updateActiveUserId,
   } = storeHelpers;
 
+  const { offerGiftLog, giftLogModal } = useGiftLogLink();
   const actions = useAccountBookActions({
     store: store!,
     setStore: storeHelpers.setStore,
@@ -161,7 +163,14 @@ function AccountBookPageContent() {
             isEntryShared={actions.checkIsEntryShared}
             monthlyMemos={selectedWorkspaceMonthlyMemos}
             onToggleShare={actions.handleToggleShare}
-            onSaveEntry={actions.handleSaveEntry}
+            onSaveEntry={async (entry) => {
+              // 새로 적은 내역만 묻는다 — 고쳐 저장할 때마다 물으면 장부에 같은 기록이 두 번 담긴다
+              const isNew = !store?.entries.some((e) => e.id === entry.id);
+              const saved = await actions.handleSaveEntry(entry);
+              // 경조사 내역이면 경조사비 장부에도 남길지 묻는다 (로그인했을 때만)
+              if (saved && isNew) offerGiftLog(entry);
+              return saved;
+            }}
             onSaveMonthlyMemo={actions.handleSaveMonthlyMemo}
             onDeleteEntry={actions.handleDeleteEntry}
             onChangeAnnualSavingGoal={actions.handleChangeAnnualSavingGoal}
@@ -231,6 +240,7 @@ function AccountBookPageContent() {
           />
         </AccountBookLockGate>
       ) : null}
+      {giftLogModal}
     </>
   );
 }

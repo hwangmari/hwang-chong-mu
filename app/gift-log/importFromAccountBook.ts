@@ -110,6 +110,35 @@ function isGiftLike(entry: AccountEntry): boolean {
   return GIFT_KEYWORDS.test(text);
 }
 
+// 같은 날짜·금액·방향이면 같은 기록으로 본다 (장부에 이미 있는지 판단하는 열쇠)
+export function giftMatchKey(v: {
+  date: string;
+  amount: number;
+  direction: GiftDirection;
+}): string {
+  return `${v.date}|${v.amount}|${v.direction}`;
+}
+
+// 가계부 내역 한 건 → 경조사 후보. 경조사로 보이지 않으면 null.
+// (가계부에서 저장할 때 바로 장부로 이어 주는 창도 이 함수를 쓴다)
+export function giftCandidateFromEntry(
+  entry: AccountEntry,
+): Omit<ImportCandidate, "alreadyImported"> | null {
+  if (!(entry.amount > 0) || isCardSettlementEntry(entry) || !isGiftLike(entry)) {
+    return null;
+  }
+  const text = `${entry.item} ${entry.merchant ?? ""} ${entry.memo}`;
+  return {
+    sourceId: entry.id,
+    date: entry.date,
+    amount: entry.amount,
+    direction: entry.type === "income" ? "received" : "given",
+    guessedEventType: guessEventType(text),
+    guessedName: guessPersonName(entry.item),
+    hint: buildHint([entry.item, entry.merchant, entry.memo]),
+  };
+}
+
 // 가계부에서 경조사 후보를 뽑아 최신순으로 반환
 export async function fetchImportCandidates(
   workspaceId: string,
@@ -117,34 +146,15 @@ export async function fetchImportCandidates(
 ): Promise<ImportCandidate[]> {
   const store = await fetchAccountBookStore();
 
-  const existingKeys = new Set(
-    existing.map((e) => `${e.date}|${e.amount}|${e.direction}`),
-  );
+  const existingKeys = new Set(existing.map(giftMatchKey));
 
   return store.entries
-    .filter(
-      (entry) =>
-        entry.workspaceId === workspaceId &&
-        entry.amount > 0 &&
-        !isCardSettlementEntry(entry) &&
-        isGiftLike(entry),
-    )
-    .map((entry): ImportCandidate => {
-      const direction: GiftDirection =
-        entry.type === "income" ? "received" : "given";
-      const text = `${entry.item} ${entry.merchant ?? ""} ${entry.memo}`;
-      return {
-        sourceId: entry.id,
-        date: entry.date,
-        amount: entry.amount,
-        direction,
-        guessedEventType: guessEventType(text),
-        guessedName: guessPersonName(entry.item),
-        hint: buildHint([entry.item, entry.merchant, entry.memo]),
-        alreadyImported: existingKeys.has(
-          `${entry.date}|${entry.amount}|${direction}`,
-        ),
-      };
+    .filter((entry) => entry.workspaceId === workspaceId)
+    .flatMap((entry): ImportCandidate[] => {
+      const candidate = giftCandidateFromEntry(entry);
+      return candidate
+        ? [{ ...candidate, alreadyImported: existingKeys.has(giftMatchKey(candidate)) }]
+        : [];
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
