@@ -3,7 +3,14 @@
 import { useState } from "react";
 import ServiceLayout from "@/components/common/ServiceLayout";
 import { formatDurationMin } from "@/app/workout/helpers";
-import { lessonKinds, lessonMinutes, lessonPartsLabel } from "@/data/tennisLessons";
+import { LESSON_GUIDE_DATA } from "@/data/footerGuides";
+import {
+  lessonDateLabel,
+  lessonKinds,
+  lessonMinutes,
+  lessonPartsLabel,
+} from "@/data/tennisLessons";
+import { byId } from "@/lib/services";
 import {
   StCard,
   StCardHead,
@@ -13,9 +20,8 @@ import {
   StPageTabs,
   StTabCount,
 } from "@/app/gift-log/page.styles";
-import { lessonDateLabel } from "../components/LessonList";
-import TipBoard from "../components/TipBoard";
-import TipText from "../components/TipText";
+import TipBoard from "./TipBoard";
+import TipText from "./TipText";
 import {
   StLessonDate,
   StLessonHead,
@@ -24,31 +30,36 @@ import {
   StLessonMeta,
   StLessonTips,
   StLessonTitle,
+  StNoteBody,
   StPill,
-  StRaw,
+  StSummary,
   StTipGroup,
   StTipPoints,
   StTipTopic,
 } from "../page.styles";
-import type { PublicNote } from "./types";
+import type { PublicNote } from "../types";
 
 type Tab = "list" | "tips";
 
+const service = byId("lesson");
+
 /**
- * 공개 노트: 주인 레슨 일지 중 요약본이 있는 것만, 요약본과 팁으로 보여 준다.
+ * 레슨 노트 (보기 전용): 요약본이 있는 일지만, 요약본과 팁으로 보여 준다.
  * 원문은 서버 함수(tennis_lesson_public_list)가 아예 내보내지 않는다.
+ * 넓은 화면에서는 노트마다 요약본 | 팁, 팁 모아보기는 주제 2칸.
  */
 export default function NotesView({ notes }: { notes: PublicNote[] }) {
   const [tab, setTab] = useState<Tab>("list");
 
   return (
     <ServiceLayout
-      width="tool"
+      width="wide"
       intro={{
-        icon: "🎾",
-        title: "황총무 테니스 레슨 노트",
+        icon: service.icon,
+        title: service.seoTitle,
         description: "레슨과 게임에서 배운 것을 날짜별로 남기고, 기술별 팁으로 모아 둔 노트예요.",
       }}
+      guide={{ title: LESSON_GUIDE_DATA.title, tips: LESSON_GUIDE_DATA.tips }}
     >
       <StPageTabs role="tablist" aria-label="레슨 노트 화면">
         <StPageTab type="button" role="tab" aria-selected={tab === "list"} $active={tab === "list"} onClick={() => setTab("list")}>
@@ -61,7 +72,7 @@ export default function NotesView({ notes }: { notes: PublicNote[] }) {
       </StPageTabs>
 
       {tab === "tips" ? (
-        <TipBoard loading={false} lessons={notes} />
+        <TipBoard notes={notes} />
       ) : (
         <StCard>
           <StCardHead>
@@ -87,24 +98,25 @@ export default function NotesView({ notes }: { notes: PublicNote[] }) {
                       </StLessonTitle>
                     </StLessonHead>
 
-                    <StRaw>{note.summary}</StRaw>
-
-                    {note.tips.length > 0 ? (
-                      <StLessonTips>
-                        {note.tips.map((tip) => (
-                          <StTipGroup key={tip.topic}>
-                            <StTipTopic>💡 {tip.topic}</StTipTopic>
-                            <StTipPoints>
-                              {tip.points.map((point) => (
-                                <li key={point}>
-                                  <TipText text={point} />
-                                </li>
-                              ))}
-                            </StTipPoints>
-                          </StTipGroup>
-                        ))}
-                      </StLessonTips>
-                    ) : null}
+                    <StNoteBody>
+                      <StSummary>{note.summary}</StSummary>
+                      {note.tips.length > 0 ? (
+                        <StLessonTips>
+                          {note.tips.map((tip) => (
+                            <StTipGroup key={tip.topic}>
+                              <StTipTopic>💡 {tip.topic}</StTipTopic>
+                              <StTipPoints>
+                                {tip.points.map((point) => (
+                                  <li key={point}>
+                                    <TipText text={point} />
+                                  </li>
+                                ))}
+                              </StTipPoints>
+                            </StTipGroup>
+                          ))}
+                        </StLessonTips>
+                      ) : null}
+                    </StNoteBody>
                   </StLessonItem>
                 );
               })}

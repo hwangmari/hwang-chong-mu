@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// 테니스 레슨 일지 팁 채우기 도구 (클로드용, 커밋됨).
-// 주인이 /lesson 에 적은 날것 메모(raw)를 클로드가 읽고, 주제별 팁(tips)으로 정리해 넣는다 (주인 결정 2026-10-16 — AI 연동 대신 이 방식).
-// 일지는 황총무 계정별로 잠긴 표(tennis_lesson_entries)에 있어서, anon 키로 tennis_lesson_list / tennis_lesson_set_tips 함수를 부른다
+// 테니스 레슨 노트 등록·정리 도구 (클로드용, 커밋됨).
+// /lesson 화면은 보기 전용이다(주인 결정 2026-12-29). 주인이 채팅으로 레슨 메모를 보내면 클로드가
+//   add 로 일지(원문 raw, 비공개)를 만들고 → set 으로 주제별 팁 → summary 로 공개 요약본을 넣는다.
+// 일지는 황총무 계정별로 잠긴 표(tennis_lesson_entries)에 있어서, anon 키로 tennis_lesson_* 함수를 부른다
 // (supabase/20261016_tennis_lessons_by_account.sql). 그래서 누구의 일지인지 계정 id 가 필요하다.
 //
 // 계정 id 찾기: 사이트에 로그인한 채로 /api/auth/me 를 열면 나오는 user.id.
 //   → .env.local 에 LESSON_USER_ID=<그 id> 를 직접 한 줄 더해 두거나, 매번 --user <id> 로 넘긴다.
 //
 // 사용법 (프로젝트 폴더에서):
+//   node scripts/lesson-tips.mjs add 2026-12-24 --parts "레슨:20,볼머신:20" <<'EOF'
+//   (주인이 보낸 메모 원문 그대로)
+//   EOF                                          # → 만든 일지 id 를 찍는다. 시간을 모르면 "레슨" 처럼 이름만(0분)
 //   node scripts/lesson-tips.mjs list            # 팁 정리가 필요한 일지(정리 전·메모 고친 뒤)를 JSON 으로
 //   node scripts/lesson-tips.mjs list --all      # 전부
 //   node scripts/lesson-tips.mjs set <id> <<'EOF'
@@ -91,7 +95,24 @@ async function set(id, dry) {
   console.log(`✓ ${row.date} 일지에 팁 ${tips.length}묶음을 넣었어요`);
 }
 
-// 공개 노트(/lesson/notes)에 나갈 요약본. 원문에서 건강·회사 사람·남의 이름 같은 개인적인 내용은 빼고,
+// 새 일지 만들기. 원문은 비공개, 운동 기록(activity)과는 잇지 않는다.
+async function add(date, partsArg) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("날짜를 2026-12-24 모양으로 넣어 주세요");
+  const parts = (partsArg ?? "레슨").split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
+    const [name, min] = s.split(":");
+    const minutes = Number(min ?? 0);
+    if (!name?.trim() || !Number.isInteger(minutes) || minutes < 0) throw new Error(`구성 "${s}" 를 "이름:분" 모양으로 넣어 주세요`);
+    return { name: name.trim(), minutes };
+  });
+  const raw = readFileSync(0, "utf8").trim();
+  if (!raw) throw new Error("메모 원문이 비어 있어요");
+  const row = await rpc("tennis_lesson_upsert", {
+    p_user_id: needUser(), p_id: null, p_date: date, p_parts: parts, p_raw: raw, p_tips: null, p_activity_id: null,
+  });
+  console.log(`✓ ${row.date} 일지를 만들었어요: ${row.id}`);
+}
+
+// 레슨 노트(/lesson)에 나갈 요약본. 원문에서 건강·회사 사람·남의 이름 같은 개인적인 내용은 빼고,
 // 남이 읽어도 되는 2~4문장으로 쓴다. 빈 글자를 넣으면 그 일지는 공개 페이지에서 내려간다.
 // (supabase/20261229_tennis_lesson_public_notes.sql 실행 필요)
 async function summary(id, dry) {
@@ -111,10 +132,12 @@ async function summary(id, dry) {
 
 try {
   const target = rest.find((a) => !a.startsWith("--"));
-  if (cmd === "list") await list(rest.includes("--all"));
+  const partsFlag = rest.indexOf("--parts");
+  if (cmd === "add") await add(target, partsFlag >= 0 ? rest[partsFlag + 1] : undefined);
+  else if (cmd === "list") await list(rest.includes("--all"));
   else if (cmd === "set") await set(target, rest.includes("--dry"));
   else if (cmd === "summary") await summary(target, rest.includes("--dry"));
-  else { console.error("사용법: node scripts/lesson-tips.mjs list [--all] | set <id> [--dry] < tips.json | summary <id> [--dry] < 요약.txt  (--user <계정 id> 또는 LESSON_USER_ID)"); process.exit(1); }
+  else { console.error("사용법: node scripts/lesson-tips.mjs add <날짜> [--parts 이름:분,…] < 원문.txt | list [--all] | set <id> [--dry] < tips.json | summary <id> [--dry] < 요약.txt  (--user <계정 id> 또는 LESSON_USER_ID)"); process.exit(1); }
 } catch (e) {
   console.error(e.message);
   process.exit(1);
