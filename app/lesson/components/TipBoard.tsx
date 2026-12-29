@@ -1,16 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { SkeletonList } from "@/components/common/Skeleton";
 import {
   StCard,
   StCardHead,
-  StCardHint,
   StCardTitle,
   StEmpty,
 } from "@/app/gift-log/page.styles";
-import type { LessonRecord } from "../repository";
-import { StTipDates, StTipGroup, StTipPoints, StTipTopic } from "../page.styles";
+import type { PublicNote } from "../types";
+import { StTipDates, StTipGrid, StTipGroup, StTipPoints, StTipTopic } from "../page.styles";
 import TipText from "./TipText";
 
 type TopicGroup = {
@@ -20,15 +18,15 @@ type TopicGroup = {
   points: string[];
 };
 
-/** 여러 일지의 팁을 주제 이름으로 모은다. 최근에 배운 주제가 위로 온다. */
-function groupByTopic(lessons: LessonRecord[]): TopicGroup[] {
+/** 여러 노트의 팁을 주제 이름으로 모은다. 최근에 배운 주제가 위로 온다. */
+function groupByTopic(notes: PublicNote[]): TopicGroup[] {
   const map = new Map<string, TopicGroup>();
-  // lessons 는 최근 날짜 먼저 들어온다
-  for (const lesson of lessons) {
-    for (const tip of lesson.tips) {
+  // notes 는 최근 날짜 먼저 들어온다
+  for (const note of notes) {
+    for (const tip of note.tips) {
       const key = tip.topic.trim();
       const group = map.get(key) ?? { topic: key, dates: [], points: [] };
-      if (!group.dates.includes(lesson.date)) group.dates.push(lesson.date);
+      if (!group.dates.includes(note.date)) group.dates.push(note.date);
       for (const point of tip.points) {
         if (!group.points.includes(point)) group.points.push(point);
       }
@@ -43,16 +41,9 @@ function shortDate(iso: string) {
   return `${m}/${d}`;
 }
 
-type Props = {
-  loading: boolean;
-  lessons: LessonRecord[];
-  pendingCount: number;
-};
-
-export default function TipBoard({ loading, lessons, pendingCount }: Props) {
-  const groups = useMemo(() => groupByTopic(lessons), [lessons]);
-
-  if (loading) return <SkeletonList count={1} lines={6} />;
+/** 팁 모아보기 — 넓은 화면에서는 주제를 2칸씩 놓는다 */
+export default function TipBoard({ notes }: { notes: PublicNote[] }) {
+  const groups = useMemo(() => groupByTopic(notes), [notes]);
 
   return (
     <StCard>
@@ -61,9 +52,9 @@ export default function TipBoard({ loading, lessons, pendingCount }: Props) {
       </StCardHead>
 
       {groups.length === 0 ? (
-        <StEmpty>아직 정리된 팁이 없어요. 일지를 적어 두면 클로드가 읽고 주제별로 채워요.</StEmpty>
+        <StEmpty>아직 모인 팁이 없어요.</StEmpty>
       ) : (
-        <div>
+        <StTipGrid>
           {groups.map((group) => (
             <StTipGroup key={group.topic}>
               <StTipTopic>
@@ -79,14 +70,8 @@ export default function TipBoard({ loading, lessons, pendingCount }: Props) {
               </StTipPoints>
             </StTipGroup>
           ))}
-        </div>
+        </StTipGrid>
       )}
-
-      {pendingCount > 0 ? (
-        <StCardHint>
-          아직 정리 전인 일지 <b>{pendingCount}건</b>은 여기에 없어요. 클로드에게 &quot;레슨 팁 정리해 줘&quot;라고 하면 채워져요.
-        </StCardHint>
-      ) : null}
     </StCard>
   );
 }

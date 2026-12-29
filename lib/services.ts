@@ -260,16 +260,15 @@ export const SERVICES: ServiceDef[] = [
     id: "lesson",
     href: "/lesson",
     icon: "🎾",
-    name: "테니스 레슨 일지",
-    shortName: "레슨 일지",
-    desc: "레슨 메모 → 팁 모아보기",
+    name: "테니스 레슨 노트",
+    shortName: "레슨 노트",
+    desc: "날짜별 레슨 노트 · 기술별 팁",
     category: "daily",
-    seoTitle: "황총무 테니스 레슨 일지",
+    seoTitle: "황총무 테니스 레슨 노트",
     seoDescription:
-      "레슨이 끝나면 배운 것을 생각나는 대로 적고, 정리된 팁을 주제별로 모아 보는 테니스 레슨 수첩",
-    // 통합 계정 로그인으로 쓴다. 계정에 운동방이 이어져 있으면 운동 기록에도 테니스로 함께 들어감
-    access: "login",
-    noindex: true,
+      "테니스 레슨과 게임에서 배운 것을 날짜별로 남기고, 포핸드·백핸드 스텝·어프로치 같은 기술별 팁으로 모아 둔 노트",
+    // 보기 전용 공개 페이지. 일지 등록·정리는 주인이 클로드에게 말하면 scripts/lesson-tips.mjs 로 한다 (2026-12-29)
+    access: "open",
   },
   {
     id: "muscle",
