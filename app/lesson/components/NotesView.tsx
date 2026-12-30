@@ -20,6 +20,7 @@ import {
   StPageTabs,
   StTabCount,
 } from "@/app/gift-log/page.styles";
+import CourtGuide from "./CourtGuide";
 import TipBoard from "./TipBoard";
 import TipText from "./TipText";
 import {
@@ -39,7 +40,7 @@ import {
 } from "../page.styles";
 import type { PublicNote } from "../types";
 
-type Tab = "list" | "tips";
+type Tab = "list" | "tips" | "court";
 
 const service = byId("lesson");
 
@@ -69,9 +70,14 @@ export default function NotesView({ notes }: { notes: PublicNote[] }) {
         <StPageTab type="button" role="tab" aria-selected={tab === "tips"} $active={tab === "tips"} onClick={() => setTab("tips")}>
           팁 모아보기
         </StPageTab>
+        <StPageTab type="button" role="tab" aria-selected={tab === "court"} $active={tab === "court"} onClick={() => setTab("court")}>
+          코트 그림
+        </StPageTab>
       </StPageTabs>
 
-      {tab === "tips" ? (
+      {tab === "court" ? (
+        <CourtGuide notes={notes} />
+      ) : tab === "tips" ? (
         <TipBoard notes={notes} />
       ) : (
         <StCard>
