@@ -11,7 +11,7 @@ import type { PublicNote } from "../types";
 import { StTipDates, StTipGrid, StTipGroup, StTipPoints, StTipTopic } from "../page.styles";
 import TipText from "./TipText";
 
-type TopicGroup = {
+export type TopicGroup = {
   topic: string;
   /** 이 주제가 나온 날짜들 (최근 먼저) */
   dates: string[];
@@ -19,7 +19,7 @@ type TopicGroup = {
 };
 
 /** 여러 노트의 팁을 주제 이름으로 모은다. 최근에 배운 주제가 위로 온다. */
-function groupByTopic(notes: PublicNote[]): TopicGroup[] {
+export function groupByTopic(notes: PublicNote[]): TopicGroup[] {
   const map = new Map<string, TopicGroup>();
   // notes 는 최근 날짜 먼저 들어온다
   for (const note of notes) {
@@ -36,7 +36,7 @@ function groupByTopic(notes: PublicNote[]): TopicGroup[] {
   return [...map.values()];
 }
 
-function shortDate(iso: string) {
+export function shortDate(iso: string) {
   const [, m, d] = iso.split("-").map(Number);
   return `${m}/${d}`;
 }
